@@ -4,7 +4,11 @@ import type {
   DocumentType,
   SavedDocumentRecord,
 } from '../types/document';
-import { computeDocumentTotals, normalizeDocumentNumber } from '../utils/formatters';
+import {
+  computeDocumentTotals,
+  normalizeDocumentNumber,
+  validateAndNormalizePdfBlob,
+} from '../utils/formatters';
 import { ensureCustomerExists } from './customerService';
 import {
   deleteLocalFile,
@@ -86,6 +90,12 @@ function parseStorageFileFallback(
   };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string | null | undefined): value is string {
+  return Boolean(value && UUID_RE.test(value));
+}
+
 /**
  * Saves a generated PDF to the Supabase Storage bucket + database,
  * automatically falling back to IndexedDB if the Supabase schema hasn't been initialized yet.
@@ -94,6 +104,7 @@ export async function saveDocumentPdf(
   doc: DocumentData,
   pdfBlob: Blob,
   fileName: string,
+  editingRecordId?: string | null,
 ): Promise<{
   record: SavedDocumentRecord;
   downloadUrl: string;
@@ -120,7 +131,7 @@ export async function saveDocumentPdf(
       .from(SUPABASE_BUCKET)
       .upload(filePath, pdfBlob, {
         contentType: 'application/pdf',
-        upsert: true,
+        upsert: Boolean(editingRecordId),
       });
 
     if (!uploadError) {
@@ -141,31 +152,45 @@ export async function saveDocumentPdf(
       };
       let dbStatus: DatabaseConnectionStatus = 'connected';
 
-      const { data: rowData, error: dbError } = await supabase
-        .from('generated_documents')
-        .upsert(
-          {
-            doc_type: doc.type,
-            doc_number: doc.documentNumber,
-            customer_id: linkedCustomerId,
-            customer_name: doc.customerName,
-            doc_date: doc.date,
-            grand_total: grandTotal,
-            file_path: filePath,
-            file_name: fileName,
-            file_size: pdfBlob.size,
-            payload: enrichedDoc,
-            updated_at: nowIso,
-          },
-          { onConflict: 'file_path' },
-        )
-        .select('*')
-        .maybeSingle();
+      const rowPayload = {
+        doc_type: doc.type,
+        doc_number: doc.documentNumber,
+        customer_id: linkedCustomerId,
+        customer_name: doc.customerName,
+        doc_date: doc.date,
+        grand_total: grandTotal,
+        file_path: filePath,
+        file_name: fileName,
+        file_size: pdfBlob.size,
+        payload: enrichedDoc,
+        updated_at: nowIso,
+      };
+
+      const dbResult = isUuid(editingRecordId)
+        ? await supabase
+            .from('generated_documents')
+            .update(rowPayload)
+            .eq('id', editingRecordId)
+            .select('*')
+            .maybeSingle()
+        : await supabase
+            .from('generated_documents')
+            .insert(rowPayload)
+            .select('*')
+            .maybeSingle();
+
+      const { data: rowData, error: dbError } = dbResult;
 
       if (!dbError && rowData) {
         savedRecord = mapDbRowToRecord(rowData as GeneratedDocumentRow);
+      } else if (dbError?.code === '23505') {
+        throw new Error(
+          `Nomor "${doc.documentNumber}" sudah digunakan oleh dokumen lain.`,
+        );
       } else if (isMissingSchemaError(dbError)) {
         dbStatus = 'migration_required';
+      } else if (dbError) {
+        throw new Error(`Gagal menyimpan metadata dokumen: ${dbError.message}`);
       }
 
       let downloadUrl = '';
@@ -296,22 +321,28 @@ export async function findConflictingDocumentByNumber(
   if (!normalized) return null;
 
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase
+    // Prefer indexed server-side equality filter on normalized_doc_number (unbounded by 1,000-row limit)
+    let query = supabase
       .from('generated_documents')
-      .select('id, doc_number, customer_name, doc_type');
+      .select('id, doc_number, customer_name, doc_type')
+      .eq('normalized_doc_number', normalized)
+      .limit(2);
 
-    if (!error && data) {
-      const rows = data as Array<{
-        id: string;
-        doc_number: string;
-        customer_name: string;
-        doc_type: DocumentType;
-      }>;
-      const match = rows.find(
-        (row) =>
-          row.id !== excludeRecordId &&
-          normalizeDocumentNumber(row.doc_number) === normalized,
-      );
+    if (isUuid(excludeRecordId)) {
+      query = query.neq('id', excludeRecordId);
+    }
+
+    const { data: indexedData, error: indexedError } = await query;
+
+    if (!indexedError && indexedData) {
+      const match = (
+        indexedData as Array<{
+          id: string;
+          doc_number: string;
+          customer_name: string;
+          doc_type: DocumentType;
+        }>
+      ).find((row) => row.id !== excludeRecordId);
       return match
         ? {
             id: match.id,
@@ -322,9 +353,46 @@ export async function findConflictingDocumentByNumber(
         : null;
     }
 
-    if (!isMissingSchemaError(error)) {
+    const missingNormalizedCol =
+      indexedError?.code === '42703' ||
+      (indexedError?.code === 'PGRST204' &&
+        String(indexedError.message ?? '').includes('normalized_doc_number'));
+
+    if (missingNormalizedCol) {
+      const { data, error } = await supabase
+        .from('generated_documents')
+        .select('id, doc_number, customer_name, doc_type');
+
+      if (!error && data) {
+        const rows = data as Array<{
+          id: string;
+          doc_number: string;
+          customer_name: string;
+          doc_type: DocumentType;
+        }>;
+        const match = rows.find(
+          (row) =>
+            row.id !== excludeRecordId &&
+            normalizeDocumentNumber(row.doc_number) === normalized,
+        );
+        return match
+          ? {
+              id: match.id,
+              documentNumber: match.doc_number,
+              customerName: match.customer_name,
+              type: match.doc_type,
+            }
+          : null;
+      }
+
+      if (!isMissingSchemaError(error)) {
+        throw new Error(
+          `Gagal memeriksa duplikasi nomor dokumen: ${error?.message ?? 'Kesalahan tidak diketahui'}`,
+        );
+      }
+    } else if (!isMissingSchemaError(indexedError)) {
       throw new Error(
-        `Gagal memeriksa duplikasi nomor dokumen: ${error?.message ?? 'Kesalahan tidak diketahui'}`,
+        `Gagal memeriksa duplikasi nomor dokumen: ${indexedError?.message ?? 'Kesalahan tidak diketahui'}`,
       );
     }
   }
@@ -345,7 +413,7 @@ export async function findConflictingDocumentByNumber(
     : null;
 }
 
-/** Downloads the PDF Blob for previewing or saving to disk. */
+/** Downloads the PDF Blob for previewing or saving to disk, enforcing %PDF- magic bytes and application/pdf MIME type. */
 export async function fetchDocumentBlob(record: SavedDocumentRecord): Promise<Blob> {
   if (record.storageProvider === 'supabase' && supabase) {
     const { data, error } = await supabase.storage
@@ -355,10 +423,11 @@ export async function fetchDocumentBlob(record: SavedDocumentRecord): Promise<Bl
     if (error || !data) {
       throw new Error(`Gagal mengunduh file dari Supabase: ${error?.message ?? 'Data kosong'}`);
     }
-    return data;
+    return validateAndNormalizePdfBlob(data);
   }
 
-  return getLocalFileBlob(record.id);
+  const localBlob = await getLocalFileBlob(record.id);
+  return validateAndNormalizePdfBlob(localBlob);
 }
 
 /** Deletes a saved PDF from Supabase Storage (+ metadata table) or local IndexedDB bucket. */

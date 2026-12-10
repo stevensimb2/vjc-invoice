@@ -13,8 +13,8 @@ interface StoredBucketItem {
 
 const DEFAULT_SEED_CUSTOMERS: CustomerRecord[] = [
   {
-    id: 'local-seed-mitra-natura',
-    name: 'PT. Mitra Natura Raya',
+    id: 'local-seed-contoh-1',
+    name: 'PT. Contoh Mitra Nusantara',
     address: '',
     phone: '',
     email: '',
@@ -23,8 +23,8 @@ const DEFAULT_SEED_CUSTOMERS: CustomerRecord[] = [
     storageProvider: 'local',
   },
   {
-    id: 'local-seed-bogor-valley',
-    name: 'PPPSRS BOGOR VALLEY APARTMENT',
+    id: 'local-seed-contoh-2',
+    name: 'PT. Contoh Karya Mandiri',
     address: '',
     phone: '',
     email: '',
@@ -161,4 +161,35 @@ export async function deleteLocalCustomer(id: string): Promise<void> {
     tx.onerror = () => reject(tx.error ?? new Error('Gagal menghapus customer lokal.'));
   });
   db.close();
+}
+
+/** Purges all locally cached fallback PDFs and customer records (used during sign-out). */
+export async function clearLocalBucketData(): Promise<void> {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(CUSTOMERS_SEEDED_KEY);
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([FILES_STORE, CUSTOMERS_STORE], 'readwrite');
+      tx.objectStore(FILES_STORE).clear();
+      tx.objectStore(CUSTOMERS_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Gagal membersihkan data lokal.'));
+    });
+    db.close();
+  } catch {
+    // Fallback to deleting the IndexedDB database if opening stores fails
+    await new Promise<void>((resolve) => {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => resolve();
+      req.onerror = () => resolve();
+      req.onblocked = () => resolve();
+    });
+  }
 }

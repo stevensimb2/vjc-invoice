@@ -5,18 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VJC Document Generator — Penawaran, Invoice &amp; Surat Jalan</title>
     <link rel="icon" type="image/png" href="/assets/vjc-logo.png" />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('vjc-theme');
-          var prefersDark =
-            window.matchMedia &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var isDark = saved ? saved === 'dark' : prefersDark;
-          document.documentElement.classList.toggle('dark', isDark);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body class="bg-[var(--surface-page)] text-[var(--text-primary)] antialiased font-sans">
     <div id="root"></div>

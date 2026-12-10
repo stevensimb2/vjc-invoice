@@ -127,9 +127,15 @@ export function formatTerbilang(n: number): string {
   return `Terbilang ${numberToTerbilang(n)} rupiah`;
 }
 
+const MAX_SEQUENCE_LETTER_LENGTH = 6;
+const MAX_COLLISION_STEPS = 10_000;
+
 /** Converts a 0-based index into spreadsheet-style uppercase letters (0 -> A, 25 -> Z, 26 -> AA). */
 export function indexToSequenceLetter(index: number): string {
-  let n = Math.max(0, Math.floor(index));
+  if (!Number.isFinite(index)) return 'A';
+  const floored = Math.floor(index);
+  if (!Number.isSafeInteger(floored) || floored < 0) return 'A';
+  let n = floored;
   let result = '';
   while (n >= 0) {
     result = String.fromCharCode(65 + (n % 26)) + result;
@@ -141,12 +147,19 @@ export function indexToSequenceLetter(index: number): string {
 /** Converts uppercase sequence letters back into a 0-based index (A -> 0, Z -> 25, AA -> 26). */
 export function sequenceLetterToIndex(letters: string): number {
   const upper = letters.trim().toUpperCase();
-  if (!/^[A-Z]+$/.test(upper)) return -1;
+  if (
+    upper.length === 0 ||
+    upper.length > MAX_SEQUENCE_LETTER_LENGTH ||
+    !/^[A-Z]+$/.test(upper)
+  ) {
+    return -1;
+  }
   let total = 0;
   for (let i = 0; i < upper.length; i++) {
     total = total * 26 + (upper.charCodeAt(i) - 64);
   }
-  return total - 1;
+  const idx = total - 1;
+  return Number.isSafeInteger(idx) && idx >= 0 ? idx : -1;
 }
 
 /** Normalizes a document number for case- and whitespace-insensitive duplicate comparisons. */
@@ -190,7 +203,10 @@ export function generateNextDocumentNumber(
 
   if (type === 'penawaran' || type === 'invoice') {
     const code = type === 'penawaran' ? 'P' : 'I';
-    const suffixPattern = new RegExp(`^${dd}${mm}-([A-Z]+)/${code}/VJC/${yy}$`, 'i');
+    const suffixPattern = new RegExp(
+      `^${dd}${mm}-([A-Z]{1,${MAX_SEQUENCE_LETTER_LENGTH}})/${code}/VJC/${yy}$`,
+      'i',
+    );
     const legacyBasePattern = new RegExp(`^${dd}${mm}/${code}/VJC/${yy}$`, 'i');
 
     let maxIdx = -1;
@@ -198,7 +214,10 @@ export function generateNextDocumentNumber(
       const trimmed = num.trim();
       const match = suffixPattern.exec(trimmed);
       if (match?.[1]) {
-        maxIdx = Math.max(maxIdx, sequenceLetterToIndex(match[1]));
+        const parsed = sequenceLetterToIndex(match[1]);
+        if (parsed >= 0) {
+          maxIdx = Math.max(maxIdx, parsed);
+        }
       } else if (legacyBasePattern.test(trimmed)) {
         maxIdx = Math.max(maxIdx, 0);
       }
@@ -206,7 +225,9 @@ export function generateNextDocumentNumber(
 
     let nextIdx = maxIdx + 1;
     let candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/${code}/VJC/${yy}`;
-    while (normalizedSet.has(normalizeDocumentNumber(candidate))) {
+    let steps = 0;
+    while (normalizedSet.has(normalizeDocumentNumber(candidate)) && steps < MAX_COLLISION_STEPS) {
+      steps += 1;
       nextIdx += 1;
       candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/${code}/VJC/${yy}`;
     }
@@ -214,7 +235,10 @@ export function generateNextDocumentNumber(
   }
 
   const basePattern = new RegExp(`^${dd}${mm}/SJ/VJC/${yy}$`, 'i');
-  const suffixPattern = new RegExp(`^${dd}${mm}-([A-Z]+)/SJ/VJC/${yy}$`, 'i');
+  const suffixPattern = new RegExp(
+    `^${dd}${mm}-([A-Z]{1,${MAX_SEQUENCE_LETTER_LENGTH}})/SJ/VJC/${yy}$`,
+    'i',
+  );
 
   let maxIdx = -1;
   for (const num of existingNumbers) {
@@ -225,7 +249,10 @@ export function generateNextDocumentNumber(
     }
     const match = suffixPattern.exec(trimmed);
     if (match?.[1]) {
-      maxIdx = Math.max(maxIdx, sequenceLetterToIndex(match[1]));
+      const parsed = sequenceLetterToIndex(match[1]);
+      if (parsed >= 0) {
+        maxIdx = Math.max(maxIdx, parsed);
+      }
     }
   }
 
@@ -239,7 +266,9 @@ export function generateNextDocumentNumber(
 
   let nextIdx = maxIdx + 1;
   let candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/SJ/VJC/${yy}`;
-  while (normalizedSet.has(normalizeDocumentNumber(candidate))) {
+  let steps = 0;
+  while (normalizedSet.has(normalizeDocumentNumber(candidate)) && steps < MAX_COLLISION_STEPS) {
+    steps += 1;
     nextIdx += 1;
     candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/SJ/VJC/${yy}`;
   }
@@ -314,13 +343,60 @@ export function computeDocumentTotals(
   };
 }
 
+const BIDI_AND_CONTROL_RE =
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // %PDF-
+
+function isTrimEdgeChar(ch: string): boolean {
+  return ch === '-' || ch === '_' || ch === '.';
+}
+
+function trimSlugEdges(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && isTrimEdgeChar(value[start])) start += 1;
+  while (end > start && isTrimEdgeChar(value[end - 1])) end -= 1;
+  return value.slice(start, end);
+}
+
 function sanitizeSlugSegment(value: string): string {
-  return value
+  const cleaned = value
+    .slice(0, 256)
     .trim()
     .replace(/[/\\]+/g, '_')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^[-_.]+|[-_.]+$/g, '');
+    .replace(/-+/g, '-');
+  return trimSlugEdges(cleaned);
+}
+
+/** Sanitizes an untrusted filename for browser downloads and enforces a safe .pdf suffix. */
+export function sanitizePdfDownloadFileName(rawName: string): string {
+  const stripped = rawName
+    .slice(0, 256)
+    .replace(BIDI_AND_CONTROL_RE, '')
+    .replace(/[/\\:*?"<>|]+/g, '_')
+    .trim();
+  const withoutPdf = stripped.replace(/\.pdf$/i, '');
+  const safeStem = trimSlugEdges(
+    withoutPdf
+      .replace(/[^a-zA-Z0-9._ -]+/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  ).slice(0, 120);
+  return `${safeStem || 'dokumen'}.pdf`;
+}
+
+/** Validates %PDF- magic bytes and re-wraps bytes as application/pdf to block active MIME types. */
+export async function validateAndNormalizePdfBlob(blob: Blob): Promise<Blob> {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  if (
+    bytes.length < PDF_MAGIC.length ||
+    PDF_MAGIC.some((expected, idx) => bytes[idx] !== expected)
+  ) {
+    throw new Error('File yang diterima bukan dokumen PDF yang valid.');
+  }
+  return new Blob([bytes], { type: 'application/pdf' });
 }
 
 /** Builds a URL-safe PDF file name from document type, number, and customer. */

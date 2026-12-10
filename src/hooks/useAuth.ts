@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { clearLocalBucketData } from '../lib/localBucketDb';
 import { supabase } from '../lib/supabase';
 import { mapAuthError } from '../utils/authErrors';
 
@@ -49,8 +50,21 @@ export function useAuth() {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.signOut();
+        if (error) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        }
+      }
+    } catch {
+      if (supabase) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      }
+    } finally {
+      setSession(null);
+      await clearLocalBucketData().catch(() => undefined);
+    }
   }, []);
 
   return {

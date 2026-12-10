@@ -1,14 +1,27 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+
+function constantTimeEquals(a: string, b: string): boolean {
+  const hashA = createHash('sha256').update(a, 'utf8').digest();
+  const hashB = createHash('sha256').update(b, 'utf8').digest();
+  return timingSafeEqual(hashA, hashB);
+}
+
 /**
  * Vercel Cron endpoint to keep the Supabase project active and prevent free-tier auto-pausing.
  * Scheduled via `vercel.json` (twice weekly: Mondays and Thursdays at 09:00 UTC).
  */
 export async function GET(request: Request): Promise<Response> {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-    }
+  const cronSecret = (process.env.CRON_SECRET ?? '').trim();
+  if (!cronSecret) {
+    return Response.json(
+      { ok: false, error: 'Server misconfigured: CRON_SECRET is required' },
+      { status: 500 },
+    );
+  }
+
+  const authHeader = request.headers.get('authorization') ?? '';
+  if (!constantTimeEquals(authHeader, `Bearer ${cronSecret}`)) {
+    return Response.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
   const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(
@@ -19,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
 
   if (!supabaseUrl || !supabaseKey) {
     return Response.json(
-      { ok: false, error: 'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY' },
+      { ok: false, error: 'Server misconfigured: missing Supabase credentials' },
       { status: 500 },
     );
   }
@@ -37,8 +50,9 @@ export async function GET(request: Request): Promise<Response> {
 
     const text = await res.text();
     if (!res.ok) {
+      console.error(`[keepalive] Upstream Supabase error (${res.status}): ${text}`);
       return Response.json(
-        { ok: false, status: res.status, error: text },
+        { ok: false, error: 'Upstream keepalive check failed' },
         { status: 502 },
       );
     }
@@ -56,10 +70,13 @@ export async function GET(request: Request): Promise<Response> {
       checkedAt: new Date().toISOString(),
     });
   } catch (err) {
+    console.error(
+      `[keepalive] Request failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return Response.json(
       {
         ok: false,
-        error: err instanceof Error ? err.message : 'Unknown error',
+        error: 'Internal keepalive error',
       },
       { status: 500 },
     );

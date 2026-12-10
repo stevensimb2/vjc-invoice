@@ -26,7 +26,12 @@ import {
   type DocumentType,
   type SavedDocumentRecord,
 } from '../types/document';
-import { formatFileSize, formatIndonesianDate, formatRupiah } from '../utils/formatters';
+import {
+  formatFileSize,
+  formatIndonesianDate,
+  formatRupiah,
+  sanitizePdfDownloadFileName,
+} from '../utils/formatters';
 
 interface OverviewDashboardProps {
   records: SavedDocumentRecord[];
@@ -131,11 +136,20 @@ export function OverviewDashboard({
     });
   }, [records, filterType, filterCustomer, customers, query]);
 
+  function triggerSafePdfDownload(blobUrl: string, rawFileName: string) {
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = sanitizePdfDownloadFileName(rawFileName);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
   async function handlePreview(record: SavedDocumentRecord) {
     setBusyId(record.id);
     try {
-      const blob = await fetchDocumentBlob(record);
-      const url = URL.createObjectURL(blob);
+      const pdfBlob = await fetchDocumentBlob(record);
+      const url = URL.createObjectURL(pdfBlob);
       setPreviewSidebar({ record, url });
     } catch (err) {
       onNotify(
@@ -150,14 +164,9 @@ export function OverviewDashboard({
   async function handleDownload(record: SavedDocumentRecord) {
     setBusyId(record.id);
     try {
-      const blob = await fetchDocumentBlob(record);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = record.fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const pdfBlob = await fetchDocumentBlob(record);
+      const url = URL.createObjectURL(pdfBlob);
+      triggerSafePdfDownload(url, record.fileName);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
       onNotify(
@@ -758,14 +767,19 @@ export function OverviewDashboard({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <a
-                    href={previewSidebar.url}
-                    download={previewSidebar.record.fileName}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerSafePdfDownload(
+                        previewSidebar.url,
+                        previewSidebar.record.fileName,
+                      )
+                    }
                     className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
                   >
                     <Download className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                     <span>Unduh</span>
-                  </a>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setPreviewSidebar(null)}

@@ -17,7 +17,9 @@ import {
   indexToSequenceLetter,
   normalizeDocumentNumber,
   numberToTerbilang,
+  sanitizePdfDownloadFileName,
   sequenceLetterToIndex,
+  validateAndNormalizePdfBlob,
 } from '../formatters';
 
 describe('formatters', () => {
@@ -160,14 +162,76 @@ describe('formatters', () => {
 
   it('builds URL-safe PDF file names', () => {
     expect(buildPdfFileName(SAMPLE_DOCUMENTS.penawaran)).toBe(
-      'Penawaran_2311-A_P_VJC_26_PT.-Mitra-Natura-Raya.pdf',
+      'Penawaran_2311-A_P_VJC_26_PT.-Contoh-Mitra-Nusantara.pdf',
     );
     expect(buildPdfFileName(SAMPLE_DOCUMENTS.invoice)).toBe(
-      'Invoice_0912-A_I_VJC_26_PPPSRS-BOGOR-VALLEY-APARTMENT.pdf',
+      'Invoice_0912-A_I_VJC_26_PT.-Contoh-Karya-Mandiri.pdf',
     );
     expect(buildPdfFileName(SAMPLE_DOCUMENTS.surat_jalan)).toBe(
-      'Surat-Jalan_0812_SJ_VJC_26_PPPSRS-BOGOR-VALLEY-APARTMENT.pdf',
+      'Surat-Jalan_0812_SJ_VJC_26_PT.-Contoh-Karya-Mandiri.pdf',
     );
+  });
+
+  it('guards sequence conversion and auto-numbering against Infinity overflow and infinite loops', () => {
+    expect(indexToSequenceLetter(Infinity)).toBe('A');
+    expect(indexToSequenceLetter(Number.NaN)).toBe('A');
+    expect(indexToSequenceLetter(-5)).toBe('A');
+    expect(indexToSequenceLetter(Number.MAX_SAFE_INTEGER + 10)).toBe('A');
+
+    expect(sequenceLetterToIndex('A'.repeat(250))).toBe(-1);
+    expect(sequenceLetterToIndex('AAAAAAA')).toBe(-1);
+    expect(sequenceLetterToIndex('ZZZZZZ')).toBeGreaterThan(0);
+
+    const poisoned = [
+      `2311-${'A'.repeat(250)}/P/VJC/26`,
+      `2311-${'Z'.repeat(15)}/P/VJC/26`,
+      '2311-A/P/VJC/26',
+    ];
+    expect(generateNextDocumentNumber('penawaran', '2026-11-23', poisoned)).toBe(
+      '2311-B/P/VJC/26',
+    );
+  });
+
+  it('slugifies huge dot/underscore runs in linear time without ReDoS', () => {
+    const start = performance.now();
+    const huge = `a${'.'.repeat(200_000)}b`;
+    const fileName = buildPdfFileName({
+      ...SAMPLE_DOCUMENTS.invoice,
+      documentNumber: huge,
+      customerName: huge,
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(fileName.endsWith('.pdf')).toBe(true);
+    expect(elapsedMs).toBeLessThan(200);
+  });
+
+  it('sanitizes untrusted download filenames and enforces .pdf extension', () => {
+    expect(sanitizePdfDownloadFileName('../../evil.html')).toBe('evil.html.pdf');
+    expect(sanitizePdfDownloadFileName('invoice\u202Efdp.exe')).toBe('invoicefdp.exe.pdf');
+    expect(sanitizePdfDownloadFileName('   ...   ')).toBe('dokumen.pdf');
+    expect(sanitizePdfDownloadFileName('Invoice_0912-A_I_VJC_26.pdf')).toBe(
+      'Invoice_0912-A_I_VJC_26.pdf',
+    );
+  });
+
+  it('validates %PDF- magic bytes and re-wraps blobs as application/pdf', async () => {
+    const htmlBlob = new Blob(['<html><body>not a pdf</body></html>'], { type: 'text/html' });
+    await expect(validateAndNormalizePdfBlob(htmlBlob)).rejects.toThrow(
+      'bukan dokumen PDF yang valid',
+    );
+
+    const svgBlob = new Blob(['<svg xmlns="http://www.w3.org/2000/svg"></svg>'], {
+      type: 'image/svg+xml',
+    });
+    await expect(validateAndNormalizePdfBlob(svgBlob)).rejects.toThrow(
+      'bukan dokumen PDF yang valid',
+    );
+
+    const validPdf = new Blob(['%PDF-1.4\n%fake-body'], { type: 'text/html' });
+    const normalized = await validateAndNormalizePdfBlob(validPdf);
+    expect(normalized.type).toBe('application/pdf');
+    expect(await normalized.text()).toBe('%PDF-1.4\n%fake-body');
   });
 
   it('computes invoice tax and document totals accurately', () => {

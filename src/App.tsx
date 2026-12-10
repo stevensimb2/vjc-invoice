@@ -26,6 +26,7 @@ import type {
 import {
   findDuplicateDocumentNumber,
   generateNextDocumentNumber,
+  sanitizePdfDownloadFileName,
 } from './utils/formatters';
 
 interface ToastState {
@@ -40,7 +41,7 @@ interface ToastState {
 function triggerBrowserDownload(url: string, fileName: string) {
   const a = document.createElement('a');
   a.href = url;
-  a.download = fileName;
+  a.download = sanitizePdfDownloadFileName(fileName);
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -114,6 +115,8 @@ export function App() {
     } else {
       setSavedDocs([]);
       setCustomers([]);
+      setDoc(createDefaultDocument('penawaran'));
+      setIsAutoNumber(true);
       setEditingRecordId(null);
       setDbStatus('local');
       setActiveTab('overview');
@@ -170,7 +173,12 @@ export function App() {
       }
 
       const { blob, fileName } = await generateDocumentPdf(doc);
-      const { record, downloadUrl, fallbackUsed } = await saveDocumentPdf(doc, blob, fileName);
+      const { record, downloadUrl, fallbackUsed } = await saveDocumentPdf(
+        doc,
+        blob,
+        fileName,
+        editingRecordId,
+      );
 
       const localUrl = URL.createObjectURL(blob);
       triggerBrowserDownload(localUrl, fileName);
