@@ -176,8 +176,24 @@
   animation: ui-enter 280ms var(--ease-ui) both;
 }
 
+@keyframes ui-slide-right {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.ui-slide-right {
+  animation: ui-slide-right 240ms var(--ease-ui) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ui-enter {
+  .ui-enter,
+  .ui-slide-right {
     animation: none;
   }
 }

@@ -5,7 +5,6 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronUp,
-  Download,
   FileCheck2,
   FileText,
   Hash,
@@ -50,9 +49,7 @@ interface DocumentFormProps {
   onChange: (next: DocumentData) => void;
   onCustomerCreated: (customer: CustomerRecord) => void;
   onSaveToBucket: () => void;
-  onDownloadOnly: () => void;
   isSaving: boolean;
-  isDownloading: boolean;
 }
 
 const DOC_TYPES: DocumentType[] = ['penawaran', 'invoice', 'surat_jalan'];
@@ -68,9 +65,7 @@ export function DocumentForm({
   onChange,
   onCustomerCreated,
   onSaveToBucket,
-  onDownloadOnly,
   isSaving,
-  isDownloading,
 }: DocumentFormProps) {
   const [showSettings, setShowSettings] = useState(false);
 
@@ -823,11 +818,11 @@ export function DocumentForm({
       </div>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="sticky bottom-0 z-10 flex flex-col gap-2 rounded-b-[12px] border-t border-[var(--hairline)] bg-[var(--surface-card)] p-4 sm:flex-row">
+      <div className="sticky bottom-0 z-10 flex rounded-b-[12px] border-t border-[var(--hairline)] bg-[var(--surface-card)] p-4">
         <button
           type="button"
           onClick={onSaveToBucket}
-          disabled={isSaving || isDownloading || Boolean(duplicateRecord) || !doc.documentNumber.trim()}
+          disabled={isSaving || Boolean(duplicateRecord) || !doc.documentNumber.trim()}
           className="ui-transition inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSaving ? (
@@ -836,20 +831,6 @@ export function DocumentForm({
             <FileCheck2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
           )}
           <span>{isSaving ? 'Menyimpan PDF' : 'Simpan & buat PDF'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onDownloadOnly}
-          disabled={isSaving || isDownloading}
-          className="ui-transition inline-flex h-9 items-center justify-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-4 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isDownloading ? (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.5} />
-          ) : (
-            <Download className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
-          )}
-          <span>Unduh PDF</span>
         </button>
       </div>
     </div>

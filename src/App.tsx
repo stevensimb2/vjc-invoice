@@ -71,7 +71,6 @@ export function App() {
   const [dbStatus, setDbStatus] = useState<DatabaseConnectionStatus>('local');
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
   const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -173,6 +172,10 @@ export function App() {
       const { blob, fileName } = await generateDocumentPdf(doc);
       const { record, downloadUrl, fallbackUsed } = await saveDocumentPdf(doc, blob, fileName);
 
+      const localUrl = URL.createObjectURL(blob);
+      triggerBrowserDownload(localUrl, fileName);
+      setTimeout(() => URL.revokeObjectURL(localUrl), 1000);
+
       // Pause auto-numbering on the currently visible saved doc so its number stays as saved
       setIsAutoNumber(false);
       setEditingRecordId(record.id);
@@ -202,23 +205,6 @@ export function App() {
       });
     } finally {
       setIsSaving(false);
-    }
-  }
-
-  async function handleDownloadOnly() {
-    setIsDownloading(true);
-    try {
-      const { blob, fileName } = await generateDocumentPdf(doc);
-      const url = URL.createObjectURL(blob);
-      triggerBrowserDownload(url, fileName);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-      setToast({
-        type: 'error',
-        message: err instanceof Error ? err.message : 'Gagal membuat file PDF',
-      });
-    } finally {
-      setIsDownloading(false);
     }
   }
 
@@ -374,9 +360,7 @@ export function App() {
                 onChange={setDoc}
                 onCustomerCreated={handleCustomerCreated}
                 onSaveToBucket={handleSaveToBucket}
-                onDownloadOnly={handleDownloadOnly}
                 isSaving={isSaving}
-                isDownloading={isDownloading}
               />
             </div>
             <div className="lg:sticky lg:top-[72px] lg:col-span-7">
