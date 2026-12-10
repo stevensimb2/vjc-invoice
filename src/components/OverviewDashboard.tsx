@@ -1,22 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Database,
   Download,
   ExternalLink,
   Eye,
   FileCheck2,
-  FilePlus2,
-  FileSpreadsheet,
-  FileText,
-  HardDrive,
   Loader2,
   Plus,
-  Receipt,
   RefreshCw,
   Search,
   Trash2,
-  Truck,
   UploadCloud,
   Users,
   X,
@@ -40,7 +33,7 @@ interface OverviewDashboardProps {
   dbStatus: DatabaseConnectionStatus;
   isLoading: boolean;
   onRefresh: () => void;
-  onLoadToEditor: (payload: DocumentData) => void;
+  onLoadToEditor: (payload: DocumentData, recordId?: string) => void;
   onCreateNew: (type: DocumentType, customer?: CustomerRecord) => void;
   onOpenSetup: () => void;
   onCustomerChanged: () => void;
@@ -48,15 +41,6 @@ interface OverviewDashboardProps {
 }
 
 type FilterType = 'all' | DocumentType;
-
-const TYPE_BADGE_CLASS: Record<DocumentType, string> = {
-  penawaran:
-    'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
-  invoice:
-    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-  surat_jalan:
-    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-};
 
 export function OverviewDashboard({
   records,
@@ -142,7 +126,7 @@ export function OverviewDashboard({
     } catch (err) {
       onNotify(
         'error',
-        err instanceof Error ? err.message : 'Gagal membuka pratinjau PDF.',
+        err instanceof Error ? err.message : 'Gagal membuka pratinjau PDF',
       );
     } finally {
       setBusyId(null);
@@ -164,7 +148,7 @@ export function OverviewDashboard({
     } catch (err) {
       onNotify(
         'error',
-        err instanceof Error ? err.message : 'Gagal mengunduh file PDF.',
+        err instanceof Error ? err.message : 'Gagal mengunduh file PDF',
       );
     } finally {
       setBusyId(null);
@@ -176,12 +160,12 @@ export function OverviewDashboard({
     setBusyId(record.id);
     try {
       await deleteSavedDocument(record);
-      onNotify('success', `Dokumen ${record.fileName} berhasil dihapus.`);
+      onNotify('success', `Dokumen ${record.fileName} dihapus`);
       onRefresh();
     } catch (err) {
       onNotify(
         'error',
-        err instanceof Error ? err.message : 'Gagal menghapus file PDF.',
+        err instanceof Error ? err.message : 'Gagal menghapus file PDF',
       );
     } finally {
       setBusyId(null);
@@ -191,7 +175,7 @@ export function OverviewDashboard({
   async function handleAddCustomer(e: React.FormEvent) {
     e.preventDefault();
     if (!newCustomerName.trim()) {
-      onNotify('error', 'Nama customer wajib diisi.');
+      onNotify('error', 'Nama customer wajib diisi');
       return;
     }
     setIsSavingCustomer(true);
@@ -205,11 +189,11 @@ export function OverviewDashboard({
       setNewCustomerPhone('');
       setNewCustomerAddress('');
       onCustomerChanged();
-      onNotify('success', `Customer "${customer.name}" ditambahkan ke daftar.`);
+      onNotify('success', `Customer "${customer.name}" ditambahkan ke daftar`);
     } catch (err) {
       onNotify(
         'error',
-        err instanceof Error ? err.message : 'Gagal menambah customer.',
+        err instanceof Error ? err.message : 'Gagal menambah customer',
       );
     } finally {
       setIsSavingCustomer(false);
@@ -221,227 +205,281 @@ export function OverviewDashboard({
     try {
       await deleteCustomer(customer);
       onCustomerChanged();
-      onNotify('success', `Customer "${customer.name}" dihapus.`);
+      onNotify('success', `Customer "${customer.name}" dihapus`);
     } catch (err) {
       onNotify(
         'error',
-        err instanceof Error ? err.message : 'Gagal menghapus customer.',
+        err instanceof Error ? err.message : 'Gagal menghapus customer',
       );
     }
   }
 
+  const penawaranPct = stats.total > 0 ? (stats.penawaranCount / stats.total) * 100 : 0;
+  const invoicePct = stats.total > 0 ? (stats.invoiceCount / stats.total) * 100 : 0;
+  const suratJalanPct = stats.total > 0 ? (stats.suratJalanCount / stats.total) * 100 : 0;
+
   return (
-    <div className="mx-auto max-w-[1440px] space-y-5">
-      {/* Migration Required Notice */}
+    <div className="ui-enter space-y-6">
       {dbStatus === 'migration_required' && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-            <div>
-              <p className="font-bold">
-                Database Supabase (vjc-invoice) belum diinisialisasi
-              </p>
-              <p className="text-xs opacity-90">
-                Saat ini data berjalan di penyimpanan lokal browser sementara. Jalankan{' '}
-                <code className="font-semibold">supabase/schema.sql</code> satu kali di
-                Supabase SQL Editor agar tabel <strong>customers</strong>,{' '}
-                <strong>generated_documents</strong>, dan bucket <strong>documents</strong>{' '}
-                aktif.
-              </p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] px-4 py-3 text-[13px] text-[var(--text-primary)] shadow-[var(--shadow-card)]">
+          <div className="flex items-center gap-2">
+            <AlertTriangle
+              className="h-4 w-4 shrink-0"
+              strokeWidth={1.5}
+              style={{ color: 'var(--semantic-warning)' }}
+            />
+            <span>Schema Supabase belum aktif — berjalan di penyimpanan lokal sementara</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onOpenSetup}
-              className="rounded-xl bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500"
+              className="ui-transition inline-flex h-8 items-center rounded-[8px] border border-[var(--hairline-strong)] bg-transparent px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
             >
-              Lihat &amp; Copy SQL Setup
+              Salin SQL
             </button>
             <a
               href={SUPABASE_SQL_EDITOR_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-slate-800"
+              className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-transparent px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
             >
               <span>Buka SQL Editor</span>
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
             </a>
           </div>
         </div>
       )}
 
-      {/* 4 KPI Summary Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Total Dokumen
-            </span>
-            <div className="rounded-xl bg-indigo-50 p-2 text-[#1d1478] dark:bg-indigo-950/70 dark:text-indigo-300">
-              <FileText className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-            {stats.total}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {stats.penawaranCount} Penawaran &bull; {stats.invoiceCount} Invoice &bull;{' '}
-            {stats.suratJalanCount} Surat Jalan
+      {/* Header bar: one primary CTA + quiet secondary shortcuts */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-[20px] leading-7 font-medium text-[var(--text-primary)]">
+            Ringkasan Dokumen
+          </h2>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            Vens Jaya Computindo — Penawaran, Invoice, dan Surat Jalan
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Total Nilai Invoice
-            </span>
-            <div className="rounded-xl bg-sky-50 p-2 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
-              <Receipt className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-            {formatRupiah(stats.invoiceTotal)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Dari {stats.invoiceCount} invoice tersimpan
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Total Nilai Penawaran
-            </span>
-            <div className="rounded-xl bg-violet-50 p-2 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300">
-              <FileSpreadsheet className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-            {formatRupiah(stats.penawaranTotal)}
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Dari {stats.penawaranCount} penawaran harga
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Customer Terdaftar
-            </span>
-            <div className="rounded-xl bg-emerald-50 p-2 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-slate-900 dark:text-white">
-            {customers.length}
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowCustomersPanel((prev) => !prev)}
-            className="mt-1 text-xs font-semibold text-[#1d1478] hover:underline dark:text-indigo-400"
-          >
-            {showCustomersPanel ? 'Tutup Daftar Customer' : 'Kelola Daftar Customer →'}
-          </button>
-        </div>
-      </section>
-
-      {/* Quick Create Strip */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-          Buat Dokumen Cepat (Nomor Otomatis)
-        </span>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onCreateNew('penawaran')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1d1478] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#170f61] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-3 text-[13px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Penawaran Baru</span>
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+            <span>Buat Dokumen</span>
           </button>
+
           <button
             type="button"
             onClick={() => onCreateNew('invoice')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700"
+            className="ui-transition inline-flex h-8 items-center rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
           >
-            <Receipt className="h-3.5 w-3.5" />
-            <span>Invoice Baru</span>
+            <span>Invoice</span>
           </button>
+
           <button
             type="button"
             onClick={() => onCreateNew('surat_jalan')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            className="ui-transition inline-flex h-8 items-center rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
           >
-            <Truck className="h-3.5 w-3.5" />
-            <span>Surat Jalan Baru</span>
+            <span>Surat Jalan</span>
           </button>
+
           <button
             type="button"
             onClick={() => setShowCustomersPanel((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className={`ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium active:scale-[0.98] ${
+              showCustomersPanel
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                : 'border-[var(--hairline-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+            }`}
           >
-            <Users className="h-3.5 w-3.5" />
-            <span>{showCustomersPanel ? 'Sembunyikan Customer' : 'Direktori Customer'}</span>
+            <Users className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+            <span>Customer</span>
+            <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+              {customers.length}
+            </span>
           </button>
+        </div>
+      </div>
+
+      {/* Asymmetric Summary Strip */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 divide-y divide-[var(--hairline)] rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:col-span-8">
+          <div className="p-4">
+            <div className="text-[12px] text-[var(--text-muted)]">Nilai invoice</div>
+            <p className="mt-2 truncate font-mono text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+              {formatRupiah(stats.invoiceTotal)}
+            </p>
+            <p className="mt-1 text-[12px] tabular-nums text-[var(--text-secondary)]">
+              {stats.invoiceCount} invoice tersimpan
+            </p>
+          </div>
+
+          <div className="p-4">
+            <div className="text-[12px] text-[var(--text-muted)]">Nilai penawaran</div>
+            <p className="mt-2 truncate font-mono text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+              {formatRupiah(stats.penawaranTotal)}
+            </p>
+            <p className="mt-1 text-[12px] tabular-nums text-[var(--text-secondary)]">
+              {stats.penawaranCount} penawaran tersimpan
+            </p>
+          </div>
+
+          <div className="p-4">
+            <div className="text-[12px] text-[var(--text-muted)]">Customer terdaftar</div>
+            <p className="mt-2 font-mono text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+              {customers.length}
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowCustomersPanel((prev) => !prev)}
+              className="mt-1 text-[12px] font-medium text-[var(--accent)] hover:underline"
+            >
+              {showCustomersPanel ? 'Tutup direktori' : 'Kelola direktori'}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-card)] lg:col-span-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[12px] text-[var(--text-muted)]">Komposisi dokumen</span>
+            <span className="font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+              {stats.total} total
+            </span>
+          </div>
+
+          <div
+            className="mt-3 flex h-2 w-full overflow-hidden rounded-[4px] bg-[var(--surface-sunken)]"
+            role="img"
+            aria-label={`Penawaran ${stats.penawaranCount}, Invoice ${stats.invoiceCount}, Surat Jalan ${stats.suratJalanCount}`}
+          >
+            {penawaranPct > 0 && (
+              <div
+                style={{ width: `${penawaranPct}%`, backgroundColor: 'var(--bar-penawaran)' }}
+              />
+            )}
+            {invoicePct > 0 && (
+              <div
+                style={{ width: `${invoicePct}%`, backgroundColor: 'var(--bar-invoice)' }}
+              />
+            )}
+            {suratJalanPct > 0 && (
+              <div
+                style={{ width: `${suratJalanPct}%`, backgroundColor: 'var(--bar-surat-jalan)' }}
+              />
+            )}
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div>
+              <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: 'var(--bar-penawaran)' }}
+                  aria-hidden="true"
+                />
+                <span>Penawaran</span>
+              </div>
+              <div className="mt-1 font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+                {stats.penawaranCount}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: 'var(--bar-invoice)' }}
+                  aria-hidden="true"
+                />
+                <span>Invoice</span>
+              </div>
+              <div className="mt-1 font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+                {stats.invoiceCount}
+              </div>
+            </div>
+            <div>
+              <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: 'var(--bar-surat-jalan)' }}
+                  aria-hidden="true"
+                />
+                <span>Surat Jalan</span>
+              </div>
+              <div className="mt-1 font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+                {stats.suratJalanCount}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Expandable Customer Directory */}
       {showCustomersPanel && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Direktori Customer ({customers.length})
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Tambah customer baru atau langsung buat dokumen untuk customer terpilih.
-              </p>
+        <section className="ui-enter rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-card)]">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <h3 className="text-[14px] font-medium text-[var(--text-primary)]">
+                Direktori customer
+              </h3>
+              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                {customers.length}
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowCustomersPanel(false)}
+              aria-label="Tutup direktori customer"
+              className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+            </button>
           </div>
 
           <form
             onSubmit={handleAddCustomer}
-            className="mb-4 grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-950/60"
+            className="mb-4 grid grid-cols-1 gap-2 rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-page)] p-3 sm:grid-cols-12"
           >
             <input
               type="text"
               value={newCustomerName}
               onChange={(e) => setNewCustomerName(e.target.value)}
-              placeholder="Nama customer baru *"
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] sm:col-span-4 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              placeholder="Nama customer baru"
+              className="ui-transition h-9 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:col-span-4"
             />
             <input
               type="text"
               value={newCustomerPhone}
               onChange={(e) => setNewCustomerPhone(e.target.value)}
-              placeholder="No. Telepon (opsional)"
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] sm:col-span-3 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              placeholder="No. telepon (opsional)"
+              className="ui-transition h-9 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:col-span-3"
             />
             <input
               type="text"
               value={newCustomerAddress}
               onChange={(e) => setNewCustomerAddress(e.target.value)}
               placeholder="Alamat (opsional)"
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] sm:col-span-3 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="ui-transition h-9 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] sm:col-span-3"
             />
             <button
               type="submit"
               disabled={isSavingCustomer}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1d1478] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#170f61] disabled:opacity-60 sm:col-span-2 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="ui-transition inline-flex h-9 items-center justify-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-3 text-[13px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98] disabled:opacity-60 sm:col-span-2"
             >
               {isSavingCustomer ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.5} />
               ) : (
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               )}
               <span>Tambah</span>
             </button>
           </form>
 
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {customers.map((c) => {
               const docCount = records.filter(
                 (r) =>
@@ -451,53 +489,54 @@ export function OverviewDashboard({
               return (
                 <div
                   key={c.id}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-800 dark:bg-slate-950/40"
+                  className="flex flex-col justify-between rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-page)] p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                      <h4 className="truncate text-[13px] font-medium text-[var(--text-primary)]">
                         {c.name}
-                      </h3>
+                      </h4>
                       {(c.phone || c.address) && (
-                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                          {[c.phone, c.address].filter(Boolean).join(' • ')}
+                        <p className="mt-1 truncate text-[12px] text-[var(--text-secondary)]">
+                          {[c.phone, c.address].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                      <p className="mt-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                        {docCount} dokumen tersimpan
+                      <p className="mt-1 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                        {docCount} dokumen
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteCustomer(c)}
                       title="Hapus customer"
-                      className="rounded-lg p-1 text-rose-500 transition hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                      aria-label={`Hapus ${c.name}`}
+                      className="ui-transition inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--semantic-negative)]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                     </button>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => onCreateNew('penawaran', c)}
-                      className="rounded-lg bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
+                      className="ui-transition inline-flex h-7 items-center rounded-[6px] border border-[var(--hairline)] bg-[var(--surface-card)] px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                     >
-                      + Penawaran
+                      <span>Penawaran</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onCreateNew('invoice', c)}
-                      className="rounded-lg bg-sky-50 px-2 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60"
+                      className="ui-transition inline-flex h-7 items-center rounded-[6px] border border-[var(--hairline)] bg-[var(--surface-card)] px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                     >
-                      + Invoice
+                      <span>Invoice</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onCreateNew('surat_jalan', c)}
-                      className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                      className="ui-transition inline-flex h-7 items-center rounded-[6px] border border-[var(--hairline)] bg-[var(--surface-card)] px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                     >
-                      + Surat Jalan
+                      <span>Surat Jalan</span>
                     </button>
                   </div>
                 </div>
@@ -507,11 +546,10 @@ export function OverviewDashboard({
         </section>
       )}
 
-      {/* Documents Overview Table */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Type Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
+      {/* Documents Ledger Table */}
+      <section className="overflow-hidden rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
+        <div className="flex flex-col gap-3 border-b border-[var(--hairline)] p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-1 rounded-[10px] bg-[var(--surface-sunken)] p-1">
             {(
               [
                 { id: 'all', label: 'Semua', count: stats.total },
@@ -524,34 +562,28 @@ export function OverviewDashboard({
                 key={pill.id}
                 type="button"
                 onClick={() => setFilterType(pill.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                className={`ui-transition inline-flex h-8 items-center gap-2 rounded-[6px] px-3 text-[13px] font-medium active:scale-[0.98] ${
                   filterType === pill.id
-                    ? 'bg-[#1d1478] text-white dark:bg-indigo-600'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-active)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span>{pill.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] ${
-                    filterType === pill.id
-                      ? 'bg-white/20 text-white'
-                      : 'bg-white text-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                  }`}
-                >
+                <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
                   {pill.count}
                 </span>
               </button>
             ))}
           </div>
 
-          {/* Customer Filter, Search & Refresh */}
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={filterCustomer}
               onChange={(e) => setFilterCustomer(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              aria-label="Filter customer"
+              className="ui-transition h-8 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] font-medium text-[var(--text-primary)]"
             >
-              <option value="all">Semua Customer</option>
+              <option value="all">Semua customer</option>
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -559,14 +591,17 @@ export function OverviewDashboard({
               ))}
             </select>
 
-            <div className="relative flex-1 sm:w-60">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative flex-1 sm:w-56">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 shrink-0 -translate-y-1/2 text-[var(--text-muted)]"
+                strokeWidth={1.5}
+              />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari nomor, customer, file..."
-                className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pr-3 pl-9 text-sm text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                placeholder="Cari nomor atau customer"
+                className="ui-transition h-8 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] pr-3 pl-9 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
 
@@ -574,141 +609,128 @@ export function OverviewDashboard({
               type="button"
               onClick={onRefresh}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-transparent px-3 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] disabled:opacity-60"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <RefreshCw
+                className={`h-4 w-4 shrink-0 text-[var(--text-muted)] ${isLoading ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
+              />
+              <span>Muat ulang</span>
             </button>
           </div>
         </div>
 
-        {/* Table Content */}
         {isLoading && records.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-slate-500 dark:text-slate-400">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1d1478] dark:text-indigo-400" />
-            <p className="mt-2 text-sm">Memuat overview dokumen...</p>
+          <div className="flex flex-col items-center justify-center py-12 text-[var(--text-secondary)]">
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--text-muted)]" strokeWidth={1.5} />
+            <p className="mt-3 text-[13px]">Memuat daftar dokumen</p>
           </div>
         ) : filteredRecords.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="rounded-2xl bg-slate-100 p-4 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-              <FileCheck2 className="h-8 w-8" />
+          <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--surface-page)] text-[var(--text-muted)]">
+              <FileCheck2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
             </div>
-            <h3 className="mt-3 text-base font-bold text-slate-800 dark:text-slate-200">
+            <h3 className="mt-3 text-[14px] font-medium text-[var(--text-primary)]">
               {records.length === 0
                 ? 'Belum ada dokumen PDF tersimpan'
                 : 'Tidak ada dokumen yang cocok'}
             </h3>
-            <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1 max-w-md text-[13px] text-[var(--text-secondary)]">
               {records.length === 0
-                ? 'Buat Penawaran, Invoice, atau Surat Jalan lalu simpan ke bucket agar muncul di overview ini.'
-                : 'Coba ubah filter jenis dokumen, customer, atau kata kunci pencarian.'}
+                ? 'Buat Penawaran, Invoice, atau Surat Jalan untuk mulai mencatat arsip'
+                : 'Ubah filter jenis dokumen, customer, atau kata kunci pencarian'}
             </p>
             {records.length === 0 && (
               <button
                 type="button"
                 onClick={() => onCreateNew('penawaran')}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#1d1478] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#170f61] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                className="ui-transition mt-4 inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-3 text-[13px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
               >
-                <FilePlus2 className="h-4 w-4" />
-                <span>Buat Dokumen Pertama</span>
+                <Plus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                <span>Buat dokumen pertama</span>
               </button>
             )}
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                  <th className="py-2.5 pr-3">Jenis</th>
-                  <th className="px-3 py-2.5">Nomor Dokumen</th>
-                  <th className="px-3 py-2.5">Customer</th>
-                  <th className="px-3 py-2.5">Tanggal</th>
-                  <th className="px-3 py-2.5">Grand Total</th>
-                  <th className="px-3 py-2.5">Penyimpanan</th>
-                  <th className="py-2.5 pl-3 text-right">Aksi</th>
+                <tr className="border-b border-[var(--hairline)] text-[12px] font-medium text-[var(--text-muted)]">
+                  <th className="py-3 pr-3 pl-4">Nomor dokumen</th>
+                  <th className="px-3 py-3">Jenis</th>
+                  <th className="px-3 py-3">Customer</th>
+                  <th className="px-3 py-3">Tanggal</th>
+                  <th className="px-3 py-3 text-right">Total</th>
+                  <th className="px-3 py-3">Penyimpanan</th>
+                  <th className="py-3 pr-4 pl-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--hairline)]">
                 {filteredRecords.map((rec) => {
                   const busy = busyId === rec.id;
                   return (
                     <tr
                       key={rec.id}
-                      className="transition hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      className="ui-transition hover:bg-[var(--surface-hover)]"
                     >
-                      <td className="py-3 pr-3">
-                        <span
-                          className={`inline-flex rounded-lg border px-2 py-0.5 text-xs font-semibold ${TYPE_BADGE_CLASS[rec.type]}`}
-                        >
-                          {DOCUMENT_TYPE_LABELS[rec.type]}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 font-semibold text-slate-900 dark:text-slate-100">
-                        <div>{rec.documentNumber || '-'}</div>
-                        <div className="text-xs font-normal text-slate-400 dark:text-slate-500">
-                          {rec.fileName} &bull; {formatFileSize(rec.fileSize)}
+                      <td className="py-3 pr-3 pl-4">
+                        <div className="font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+                          {rec.documentNumber || '-'}
+                        </div>
+                        <div className="mt-1 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                          {rec.fileName} · {formatFileSize(rec.fileSize)}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-3 text-[13px] text-[var(--text-secondary)]">
+                        {DOCUMENT_TYPE_LABELS[rec.type]}
+                      </td>
+                      <td className="px-3 py-3 text-[13px] text-[var(--text-primary)]">
                         {rec.customerName || '-'}
                       </td>
-                      <td className="px-3 py-3 text-slate-600 dark:text-slate-400">
+                      <td className="px-3 py-3 font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
                         {formatIndonesianDate(rec.date, true)}
                       </td>
-                      <td className="px-3 py-3 font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="px-3 py-3 text-right font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
                         {rec.grandTotal != null ? formatRupiah(rec.grandTotal) : '-'}
                       </td>
-                      <td className="px-3 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-medium ${
-                            rec.storageProvider === 'supabase'
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          }`}
-                        >
-                          {rec.storageProvider === 'supabase' ? (
-                            <Database className="h-3 w-3" />
-                          ) : (
-                            <HardDrive className="h-3 w-3" />
-                          )}
-                          <span>
-                            {rec.storageProvider === 'supabase' ? 'Supabase' : 'Local'}
-                          </span>
-                        </span>
+                      <td className="px-3 py-3 text-[12px] text-[var(--text-muted)]">
+                        {rec.storageProvider === 'supabase' ? 'Supabase' : 'Lokal'}
                       </td>
-                      <td className="py-3 pl-3 text-right">
+                      <td className="py-3 pr-4 pl-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handlePreview(rec)}
                             disabled={busy}
                             title="Pratinjau PDF"
-                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            aria-label={`Pratinjau ${rec.fileName}`}
+                            className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-transparent text-[var(--text-muted)] hover:border-[var(--hairline)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:opacity-50"
                           >
                             {busy ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.5} />
                             ) : (
-                              <Eye className="h-4 w-4" />
+                              <Eye className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                             )}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDownload(rec)}
                             disabled={busy}
-                            title="Download PDF"
-                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-[#1d1478] transition hover:bg-indigo-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+                            title="Unduh PDF"
+                            aria-label={`Unduh ${rec.fileName}`}
+                            className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-transparent text-[var(--text-muted)] hover:border-[var(--hairline)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:opacity-50"
                           >
-                            <Download className="h-4 w-4" />
+                            <Download className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                           </button>
                           {rec.payload && (
                             <button
                               type="button"
-                              onClick={() => onLoadToEditor(rec.payload!)}
+                              onClick={() => onLoadToEditor(rec.payload!, rec.id)}
                               disabled={busy}
-                              title="Muat ulang ke editor"
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                              title="Muat ke editor"
+                              className="ui-transition inline-flex h-8 items-center gap-2 rounded-[6px] border border-transparent px-2 text-[12px] font-medium text-[var(--text-secondary)] hover:border-[var(--hairline)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:opacity-50"
                             >
-                              <UploadCloud className="h-3.5 w-3.5" />
+                              <UploadCloud className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
                               <span>Edit</span>
                             </button>
                           )}
@@ -717,9 +739,10 @@ export function OverviewDashboard({
                             onClick={() => handleDeleteDoc(rec)}
                             disabled={busy}
                             title="Hapus PDF"
-                            className="rounded-lg border border-rose-200 bg-white p-1.5 text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                            aria-label={`Hapus ${rec.fileName}`}
+                            className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-transparent text-[var(--text-muted)] hover:border-[var(--hairline)] hover:bg-[var(--surface-raised)] hover:text-[var(--semantic-negative)] disabled:opacity-50"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                           </button>
                         </div>
                       </td>
@@ -734,33 +757,36 @@ export function OverviewDashboard({
 
       {/* PDF Preview Modal */}
       {previewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-xs">
-          <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:border dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="ui-enter flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-float)]">
+            <div className="flex items-center justify-between border-b border-[var(--hairline)] px-4 py-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                <h3 className="font-mono text-[13px] font-medium text-[var(--text-primary)]">
                   {previewModal.record.fileName}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {previewModal.record.customerName} &bull;{' '}
-                  {previewModal.record.documentNumber}
+                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                  {previewModal.record.customerName} ·{' '}
+                  <span className="font-mono tabular-nums">
+                    {previewModal.record.documentNumber}
+                  </span>
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <a
                   href={previewModal.url}
                   download={previewModal.record.fileName}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1d1478] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#170f61] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                  className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download PDF</span>
+                  <Download className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  <span>Unduh</span>
                 </a>
                 <button
                   type="button"
                   onClick={() => setPreviewModal(null)}
-                  className="rounded-xl p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                  aria-label="Tutup pratinjau"
+                  className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                 </button>
               </div>
             </div>
@@ -768,7 +794,7 @@ export function OverviewDashboard({
             <iframe
               src={previewModal.url}
               title={previewModal.record.fileName}
-              className="h-full w-full flex-1 bg-slate-100 dark:bg-slate-950"
+              className="h-full w-full flex-1 bg-[var(--surface-sunken)]"
             />
           </div>
         </div>

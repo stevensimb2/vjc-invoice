@@ -95,7 +95,7 @@ export const SAMPLE_DOCUMENTS: Record<DocumentType, DocumentData> = {
     city: 'Bogor',
     date: '2026-12-09',
     customerName: 'PPPSRS BOGOR VALLEY APARTMENT',
-    documentNumber: '0912/I/VJC/26',
+    documentNumber: '0912-A/I/VJC/26',
     subject: 'Penawaran Harga',
     introText: DEFAULT_INTRO_TEXT,
     items: [

@@ -4,7 +4,7 @@ import type {
   DocumentType,
   SavedDocumentRecord,
 } from '../types/document';
-import { computeGrandTotal } from '../utils/formatters';
+import { computeGrandTotal, normalizeDocumentNumber } from '../utils/formatters';
 import { ensureCustomerExists } from './customerService';
 import {
   deleteLocalFile,
@@ -280,6 +280,69 @@ export async function listSavedDocumentsWithStatus(): Promise<{
 export async function listSavedDocuments(): Promise<SavedDocumentRecord[]> {
   const { records } = await listSavedDocumentsWithStatus();
   return records;
+}
+
+/** Checks live storage/database records for an existing document with the same normalized number. */
+export async function findConflictingDocumentByNumber(
+  documentNumber: string,
+  excludeRecordId?: string | null,
+): Promise<{
+  id: string;
+  documentNumber: string;
+  customerName: string;
+  type: DocumentType;
+} | null> {
+  const normalized = normalizeDocumentNumber(documentNumber);
+  if (!normalized) return null;
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('generated_documents')
+      .select('id, doc_number, customer_name, doc_type');
+
+    if (!error && data) {
+      const rows = data as Array<{
+        id: string;
+        doc_number: string;
+        customer_name: string;
+        doc_type: DocumentType;
+      }>;
+      const match = rows.find(
+        (row) =>
+          row.id !== excludeRecordId &&
+          normalizeDocumentNumber(row.doc_number) === normalized,
+      );
+      return match
+        ? {
+            id: match.id,
+            documentNumber: match.doc_number,
+            customerName: match.customer_name,
+            type: match.doc_type,
+          }
+        : null;
+    }
+
+    if (!isMissingSchemaError(error)) {
+      throw new Error(
+        `Gagal memeriksa duplikasi nomor dokumen: ${error?.message ?? 'Kesalahan tidak diketahui'}`,
+      );
+    }
+  }
+
+  const localRecords = await listLocalFiles();
+  const localMatch = localRecords.find(
+    (rec) =>
+      rec.id !== excludeRecordId &&
+      normalizeDocumentNumber(rec.documentNumber) === normalized,
+  );
+  return localMatch
+    ? {
+        id: localMatch.id,
+        documentNumber: localMatch.documentNumber,
+        customerName: localMatch.customerName,
+        type: localMatch.type,
+      }
+    : null;
 }
 
 /** Downloads the PDF Blob for previewing or saving to disk. */

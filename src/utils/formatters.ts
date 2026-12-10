@@ -149,9 +149,32 @@ export function sequenceLetterToIndex(letters: string): number {
   return total - 1;
 }
 
+/** Normalizes a document number for case- and whitespace-insensitive duplicate comparisons. */
+export function normalizeDocumentNumber(value: string): string {
+  return value.trim().replace(/\s+/g, '').toUpperCase();
+}
+
+/** Finds an existing record whose normalized document number matches the candidate (excluding an edited record). */
+export function findDuplicateDocumentNumber<T extends { id: string; documentNumber: string }>(
+  candidate: string,
+  records: T[],
+  excludeRecordId?: string | null,
+): T | null {
+  const normalized = normalizeDocumentNumber(candidate);
+  if (!normalized) return null;
+  return (
+    records.find(
+      (rec) =>
+        rec.id !== excludeRecordId &&
+        normalizeDocumentNumber(rec.documentNumber) === normalized,
+    ) ?? null
+  );
+}
+
 /**
  * Generates the next automatic date-matched VJC document number,
- * escalating suffixes (A -> B -> C ... -> AA) when existing documents exist on the same date.
+ * applying No. Hal sequencing (A -> B -> C ... -> AA) to both Penawaran and Invoice
+ * and escalating on existing collisions.
  */
 export function generateNextDocumentNumber(
   type: DocumentType,
@@ -163,21 +186,35 @@ export function generateNextDocumentNumber(
   const mm = String(month).padStart(2, '0');
   const yy = String(year).slice(-2);
 
-  if (type === 'penawaran') {
-    const pattern = new RegExp(`^${dd}${mm}-([A-Z]+)/P/VJC/${yy}$`, 'i');
+  const normalizedSet = new Set(existingNumbers.map(normalizeDocumentNumber).filter(Boolean));
+
+  if (type === 'penawaran' || type === 'invoice') {
+    const code = type === 'penawaran' ? 'P' : 'I';
+    const suffixPattern = new RegExp(`^${dd}${mm}-([A-Z]+)/${code}/VJC/${yy}$`, 'i');
+    const legacyBasePattern = new RegExp(`^${dd}${mm}/${code}/VJC/${yy}$`, 'i');
+
     let maxIdx = -1;
     for (const num of existingNumbers) {
-      const match = pattern.exec(num.trim());
+      const trimmed = num.trim();
+      const match = suffixPattern.exec(trimmed);
       if (match?.[1]) {
         maxIdx = Math.max(maxIdx, sequenceLetterToIndex(match[1]));
+      } else if (legacyBasePattern.test(trimmed)) {
+        maxIdx = Math.max(maxIdx, 0);
       }
     }
-    return `${dd}${mm}-${indexToSequenceLetter(maxIdx + 1)}/P/VJC/${yy}`;
+
+    let nextIdx = maxIdx + 1;
+    let candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/${code}/VJC/${yy}`;
+    while (normalizedSet.has(normalizeDocumentNumber(candidate))) {
+      nextIdx += 1;
+      candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/${code}/VJC/${yy}`;
+    }
+    return candidate;
   }
 
-  const code = type === 'invoice' ? 'I' : 'SJ';
-  const basePattern = new RegExp(`^${dd}${mm}/${code}/VJC/${yy}$`, 'i');
-  const suffixPattern = new RegExp(`^${dd}${mm}-([A-Z]+)/${code}/VJC/${yy}$`, 'i');
+  const basePattern = new RegExp(`^${dd}${mm}/SJ/VJC/${yy}$`, 'i');
+  const suffixPattern = new RegExp(`^${dd}${mm}-([A-Z]+)/SJ/VJC/${yy}$`, 'i');
 
   let maxIdx = -1;
   for (const num of existingNumbers) {
@@ -193,9 +230,20 @@ export function generateNextDocumentNumber(
   }
 
   if (maxIdx === -1) {
-    return `${dd}${mm}/${code}/VJC/${yy}`;
+    const baseCandidate = `${dd}${mm}/SJ/VJC/${yy}`;
+    if (!normalizedSet.has(normalizeDocumentNumber(baseCandidate))) {
+      return baseCandidate;
+    }
+    maxIdx = 0;
   }
-  return `${dd}${mm}-${indexToSequenceLetter(maxIdx + 1)}/${code}/VJC/${yy}`;
+
+  let nextIdx = maxIdx + 1;
+  let candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/SJ/VJC/${yy}`;
+  while (normalizedSet.has(normalizeDocumentNumber(candidate))) {
+    nextIdx += 1;
+    candidate = `${dd}${mm}-${indexToSequenceLetter(nextIdx)}/SJ/VJC/${yy}`;
+  }
+  return candidate;
 }
 
 /** Builds a VJC document number matching DDMM(-A)/CODE/VJC/YY. */

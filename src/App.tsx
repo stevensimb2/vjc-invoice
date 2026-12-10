@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Download, Plus, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, Loader2, Plus, X } from 'lucide-react';
 import { DocumentForm } from './components/DocumentForm';
 import { DocumentPreview } from './components/DocumentPreview';
+import { LoginPage } from './components/LoginPage';
 import { Navbar, type AppTab } from './components/Navbar';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { SupabaseSetupModal } from './components/SupabaseSetupModal';
 import { createDefaultDocument, SAMPLE_DOCUMENTS } from './data/defaults';
+import { useAuth } from './hooks/useAuth';
 import { useTheme } from './hooks/useTheme';
 import { listCustomers } from './lib/customerService';
 import { generateDocumentPdf } from './lib/pdfGenerator';
-import { listSavedDocumentsWithStatus, saveDocumentPdf } from './lib/storageService';
+import {
+  findConflictingDocumentByNumber,
+  listSavedDocumentsWithStatus,
+  saveDocumentPdf,
+} from './lib/storageService';
 import type {
   CustomerRecord,
   DatabaseConnectionStatus,
@@ -17,7 +23,10 @@ import type {
   DocumentType,
   SavedDocumentRecord,
 } from './types/document';
-import { generateNextDocumentNumber } from './utils/formatters';
+import {
+  findDuplicateDocumentNumber,
+  generateNextDocumentNumber,
+} from './utils/formatters';
 
 interface ToastState {
   type: 'success' | 'error';
@@ -52,14 +61,16 @@ function combineDbStatus(
 
 export function App() {
   const { isDark, toggleTheme } = useTheme();
+  const auth = useAuth();
   const [doc, setDoc] = useState<DocumentData>(() => ({
     ...SAMPLE_DOCUMENTS.penawaran,
     items: SAMPLE_DOCUMENTS.penawaran.items.map((item) => ({ ...item })),
   }));
   const [isAutoNumber, setIsAutoNumber] = useState(true);
-  const [activeTab, setActiveTab] = useState<AppTab>('editor');
+  const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [savedDocs, setSavedDocs] = useState<SavedDocumentRecord[]>([]);
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [dbStatus, setDbStatus] = useState<DatabaseConnectionStatus>('local');
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -67,12 +78,21 @@ export function App() {
   const [isSetupOpen, setIsSetupOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
-  const existingNumbers = useMemo(
-    () => savedDocs.map((d) => d.documentNumber),
-    [savedDocs],
+  const otherExistingNumbers = useMemo(
+    () =>
+      savedDocs
+        .filter((d) => d.id !== editingRecordId)
+        .map((d) => d.documentNumber),
+    [savedDocs, editingRecordId],
+  );
+
+  const duplicateRecord = useMemo(
+    () => findDuplicateDocumentNumber(doc.documentNumber, savedDocs, editingRecordId),
+    [doc.documentNumber, savedDocs, editingRecordId],
   );
 
   const refreshData = useCallback(async () => {
+    if (!auth.session) return;
     setIsLoadingList(true);
     try {
       const [docsResult, customersResult] = await Promise.all([
@@ -85,25 +105,34 @@ export function App() {
     } catch (err) {
       setToast({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Gagal memuat data dokumen & customer.',
+        message: err instanceof Error ? err.message : 'Gagal memuat data dokumen dan customer',
       });
     } finally {
       setIsLoadingList(false);
     }
-  }, []);
+  }, [auth.session]);
 
   useEffect(() => {
-    void refreshData();
-  }, [refreshData]);
+    if (auth.session) {
+      void refreshData();
+    } else {
+      setSavedDocs([]);
+      setCustomers([]);
+      setEditingRecordId(null);
+      setDbStatus('local');
+      setActiveTab('overview');
+      setToast(null);
+    }
+  }, [auth.session, refreshData]);
 
   // Keep auto-numbered documentNumber synced with existing records when auto mode is active
   useEffect(() => {
     if (!isAutoNumber) return;
-    const nextNumber = generateNextDocumentNumber(doc.type, doc.date, existingNumbers);
+    const nextNumber = generateNextDocumentNumber(doc.type, doc.date, otherExistingNumbers);
     if (nextNumber !== doc.documentNumber) {
       setDoc((prev) => ({ ...prev, documentNumber: nextNumber }));
     }
-  }, [isAutoNumber, doc.type, doc.date, doc.documentNumber, existingNumbers]);
+  }, [isAutoNumber, doc.type, doc.date, doc.documentNumber, otherExistingNumbers]);
 
   function handleCustomerCreated(customer: CustomerRecord) {
     setCustomers((prev) => {
@@ -113,15 +142,45 @@ export function App() {
   }
 
   async function handleSaveToBucket() {
+    if (!doc.documentNumber.trim()) {
+      setToast({
+        type: 'error',
+        message: 'Nomor dokumen wajib diisi',
+      });
+      return;
+    }
+
+    if (duplicateRecord) {
+      setToast({
+        type: 'error',
+        message: `Nomor "${doc.documentNumber}" sudah digunakan oleh dokumen lain (${duplicateRecord.customerName || duplicateRecord.fileName})`,
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
+      const liveConflict = await findConflictingDocumentByNumber(
+        doc.documentNumber,
+        editingRecordId,
+      );
+      if (liveConflict) {
+        await refreshData();
+        setToast({
+          type: 'error',
+          message: `Nomor "${doc.documentNumber}" sudah digunakan oleh dokumen lain (${liveConflict.customerName || liveConflict.documentNumber})`,
+        });
+        return;
+      }
+
       const { blob, fileName } = await generateDocumentPdf(doc);
       const { record, downloadUrl, fallbackUsed } = await saveDocumentPdf(doc, blob, fileName);
 
       // Pause auto-numbering on the currently visible saved doc so its number stays as saved
       setIsAutoNumber(false);
+      setEditingRecordId(record.id);
 
-      const updatedNumbers = Array.from(new Set([...existingNumbers, doc.documentNumber]));
+      const updatedNumbers = Array.from(new Set([...otherExistingNumbers, doc.documentNumber]));
       const nextNum = generateNextDocumentNumber(doc.type, doc.date, updatedNumbers);
 
       await refreshData();
@@ -130,10 +189,10 @@ export function App() {
         type: 'success',
         message:
           record.storageProvider === 'supabase'
-            ? `PDF "${fileName}" berhasil disimpan ke Supabase Bucket & Database.`
+            ? `PDF "${fileName}" tersimpan ke Supabase`
             : fallbackUsed
-              ? `PDF "${fileName}" disimpan ke Local Bucket (jalankan SQL setup agar tersimpan ke Supabase).`
-              : `PDF "${fileName}" tersimpan di Local Bucket.`,
+              ? `PDF "${fileName}" tersimpan lokal (jalankan SQL setup untuk sinkronisasi Supabase)`
+              : `PDF "${fileName}" tersimpan lokal`,
         downloadUrl,
         fileName,
         nextNumber: nextNum,
@@ -142,7 +201,7 @@ export function App() {
     } catch (err) {
       setToast({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Gagal menyimpan PDF.',
+        message: err instanceof Error ? err.message : 'Gagal menyimpan PDF',
       });
     } finally {
       setIsSaving(false);
@@ -159,15 +218,16 @@ export function App() {
     } catch (err) {
       setToast({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Gagal membuat file PDF.',
+        message: err instanceof Error ? err.message : 'Gagal membuat file PDF',
       });
     } finally {
       setIsDownloading(false);
     }
   }
 
-  function handleLoadToEditor(payload: DocumentData) {
+  function handleLoadToEditor(payload: DocumentData, recordId?: string) {
     setIsAutoNumber(false);
+    setEditingRecordId(recordId ?? null);
     setDoc({
       ...payload,
       items: payload.items.map((item) => ({ ...item })),
@@ -175,13 +235,15 @@ export function App() {
     setActiveTab('editor');
     setToast({
       type: 'success',
-      message: `Dokumen ${payload.documentNumber} dimuat ke editor.`,
+      message: `Dokumen ${payload.documentNumber} dimuat ke editor`,
     });
   }
 
   function handleCreateNew(type: DocumentType, customer?: CustomerRecord) {
     const fresh = createDefaultDocument(type);
-    const nextNumber = generateNextDocumentNumber(type, fresh.date, existingNumbers);
+    const allNumbers = savedDocs.map((d) => d.documentNumber);
+    const nextNumber = generateNextDocumentNumber(type, fresh.date, allNumbers);
+    setEditingRecordId(null);
     setIsAutoNumber(true);
     setDoc({
       ...fresh,
@@ -193,8 +255,30 @@ export function App() {
     setToast(null);
   }
 
+  if (auth.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--surface-page)] text-[var(--text-secondary)]">
+        <div className="flex items-center gap-2 rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] px-4 py-3 text-[13px] font-medium shadow-[var(--shadow-card)]">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--text-muted)]" strokeWidth={1.5} />
+          <span>Memeriksa sesi</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!auth.session) {
+    return (
+      <LoginPage
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
+        onSignIn={auth.signIn}
+        onSignUp={auth.signUp}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen bg-[var(--surface-page)] text-[var(--text-primary)]">
       <Navbar
         activeTab={activeTab}
         onTabChange={setActiveTab}
@@ -203,22 +287,34 @@ export function App() {
         isDark={isDark}
         onToggleTheme={toggleTheme}
         onOpenSetup={() => setIsSetupOpen(true)}
+        userEmail={auth.user?.email}
+        onSignOut={auth.signOut}
       />
 
       {toast && (
-        <div className="mx-auto max-w-[1600px] px-4 pt-4 sm:px-6">
+        <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6">
           <div
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-xs ${
-              toast.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
-                : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
-            }`}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[var(--hairline)] bg-[var(--surface-card)] px-4 py-3 text-[13px] text-[var(--text-primary)] shadow-[var(--shadow-card)]"
+            style={{
+              backgroundColor:
+                toast.type === 'success'
+                  ? 'var(--semantic-positive-soft)'
+                  : 'var(--semantic-negative-soft)',
+            }}
           >
             <div className="flex items-center gap-2">
               {toast.type === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0"
+                  strokeWidth={1.5}
+                  style={{ color: 'var(--semantic-positive)' }}
+                />
               ) : (
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <AlertCircle
+                  className="h-4 w-4 shrink-0"
+                  strokeWidth={1.5}
+                  style={{ color: 'var(--semantic-negative)' }}
+                />
               )}
               <span className="font-medium">{toast.message}</span>
             </div>
@@ -228,53 +324,59 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => triggerBrowserDownload(toast.downloadUrl!, toast.fileName!)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                  className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-3 text-[12px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98]"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download PDF</span>
+                  <Download className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  <span>Unduh PDF</span>
                 </button>
               )}
               {toast.nextNumber && toast.nextType && (
                 <button
                   type="button"
                   onClick={() => handleCreateNew(toast.nextType!)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#1d1478] px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-[#170f61] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                  className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Buat Berikutnya ({toast.nextNumber})</span>
+                  <Plus className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+                  <span>
+                    Buat berikutnya (
+                    <span className="font-mono tabular-nums">{toast.nextNumber}</span>)
+                  </span>
                 </button>
               )}
               {toast.type === 'success' && activeTab !== 'overview' && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('overview')}
-                  className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
+                  className="ui-transition inline-flex h-8 items-center rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
                 >
-                  Lihat Overview
+                  Lihat overview
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setToast(null)}
-                className="rounded-lg p-1 opacity-70 transition hover:opacity-100"
+                aria-label="Tutup notifikasi"
+                className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4 shrink-0" strokeWidth={1.5} />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
         {activeTab === 'editor' ? (
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <DocumentForm
                 doc={doc}
                 customers={customers}
-                existingNumbers={existingNumbers}
+                existingNumbers={otherExistingNumbers}
+                duplicateRecord={duplicateRecord}
                 isAutoNumber={isAutoNumber}
                 onToggleAutoNumber={setIsAutoNumber}
+                onClearEditingRecord={() => setEditingRecordId(null)}
                 onChange={setDoc}
                 onCustomerCreated={handleCustomerCreated}
                 onSaveToBucket={handleSaveToBucket}
@@ -283,7 +385,7 @@ export function App() {
                 isDownloading={isDownloading}
               />
             </div>
-            <div className="lg:sticky lg:top-[76px] lg:col-span-7">
+            <div className="lg:sticky lg:top-[72px] lg:col-span-7">
               <DocumentPreview doc={doc} />
             </div>
           </div>

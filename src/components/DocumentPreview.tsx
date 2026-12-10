@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Eye } from 'lucide-react';
 import type { DocumentData } from '../types/document';
 import {
   computeGrandTotal,
@@ -49,15 +48,20 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
     : '(________________________)';
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div className="ui-enter flex flex-col overflow-hidden rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
       {/* Preview Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-          <Eye className="h-4 w-4 text-[#1d1478] dark:text-indigo-400" />
-          <span>Pratinjau Dokumen A4 (Real-time)</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-3">
+        <div className="flex items-center gap-3">
+          <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+            Pratinjau A4
+          </span>
+          <span className="h-4 w-px bg-[var(--hairline-strong)]" aria-hidden="true" />
+          <span className="font-mono text-[12px] tabular-nums text-[var(--text-primary)]">
+            {doc.documentNumber || '-'}
+          </span>
         </div>
 
-        <div className="flex items-center rounded-lg bg-slate-100 p-0.5 text-xs font-semibold dark:bg-slate-800">
+        <div className="flex items-center gap-1 rounded-[10px] bg-[var(--surface-sunken)] p-1">
           {(
             [
               { id: 'fit', label: 'Fit' },
@@ -69,10 +73,10 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
               key={opt.id}
               type="button"
               onClick={() => setZoomMode(opt.id)}
-              className={`rounded-md px-2.5 py-1 transition ${
+              className={`ui-transition h-7 rounded-[6px] px-2 font-mono text-[12px] font-medium tabular-nums active:scale-[0.98] ${
                 zoomMode === opt.id
-                  ? 'bg-white text-[#1d1478] shadow-xs dark:bg-slate-900 dark:text-indigo-300'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-active)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {opt.label}
@@ -84,7 +88,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
       {/* Desk Canvas */}
       <div
         ref={containerRef}
-        className="flex justify-center overflow-auto bg-slate-200/80 p-4 sm:p-6 dark:bg-slate-950"
+        className="flex justify-center overflow-auto bg-[var(--surface-sunken)] p-4 sm:p-6"
       >
         <div
           style={{

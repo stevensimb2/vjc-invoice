@@ -4,12 +4,14 @@ import {
   buildPdfFileName,
   computeGrandTotal,
   computeItemSubtotal,
+  findDuplicateDocumentNumber,
   formatIndonesianDate,
   formatRupiah,
   formatTerbilang,
   generateDocumentNumber,
   generateNextDocumentNumber,
   indexToSequenceLetter,
+  normalizeDocumentNumber,
   numberToTerbilang,
   sequenceLetterToIndex,
 } from '../formatters';
@@ -56,7 +58,7 @@ describe('formatters', () => {
 
   it('generates standard VJC document numbers from type and date', () => {
     expect(generateDocumentNumber('penawaran', '2026-11-23')).toBe('2311-A/P/VJC/26');
-    expect(generateDocumentNumber('invoice', '2026-12-09')).toBe('0912/I/VJC/26');
+    expect(generateDocumentNumber('invoice', '2026-12-09')).toBe('0912-A/I/VJC/26');
     expect(generateDocumentNumber('surat_jalan', '2026-12-08')).toBe('0812/SJ/VJC/26');
   });
 
@@ -83,24 +85,46 @@ describe('formatters', () => {
       generateNextDocumentNumber('penawaran', '2026-11-23', ['2311-Z/P/VJC/26']),
     ).toBe('2311-AA/P/VJC/26');
 
-    // Invoice & Surat Jalan base format -> -B -> -C on same-day collision
-    expect(generateNextDocumentNumber('invoice', '2026-12-09', [])).toBe('0912/I/VJC/26');
-    expect(generateNextDocumentNumber('invoice', '2026-12-09', ['0912/I/VJC/26'])).toBe(
+    // Invoice follows the exact same No. Hal A -> B -> C -> AA format (and handles legacy unsuffixed base)
+    expect(generateNextDocumentNumber('invoice', '2026-12-09', [])).toBe('0912-A/I/VJC/26');
+    expect(generateNextDocumentNumber('invoice', '2026-12-09', ['0912-A/I/VJC/26'])).toBe(
       '0912-B/I/VJC/26',
     );
     expect(
       generateNextDocumentNumber('invoice', '2026-12-09', [
-        '0912/I/VJC/26',
+        '0912-A/I/VJC/26',
         '0912-B/I/VJC/26',
       ]),
     ).toBe('0912-C/I/VJC/26');
+    expect(generateNextDocumentNumber('invoice', '2026-12-09', ['0912/I/VJC/26'])).toBe(
+      '0912-B/I/VJC/26',
+    );
+    expect(generateNextDocumentNumber('invoice', '2026-12-09', ['0912-Z/I/VJC/26'])).toBe(
+      '0912-AA/I/VJC/26',
+    );
 
+    // Surat Jalan base format -> -B on same-day collision
     expect(generateNextDocumentNumber('surat_jalan', '2026-12-08', [])).toBe(
       '0812/SJ/VJC/26',
     );
     expect(
       generateNextDocumentNumber('surat_jalan', '2026-12-08', ['0812/SJ/VJC/26']),
     ).toBe('0812-B/SJ/VJC/26');
+  });
+
+  it('normalizes and detects duplicate document numbers across records', () => {
+    expect(normalizeDocumentNumber('  0912-a / i / vjc / 26 ')).toBe('0912-A/I/VJC/26');
+
+    const records = [
+      { id: 'doc-1', documentNumber: '2311-A/P/VJC/26' },
+      { id: 'doc-2', documentNumber: '0912-A/I/VJC/26' },
+    ];
+
+    expect(findDuplicateDocumentNumber('2311-A/P/VJC/26', records)?.id).toBe('doc-1');
+    expect(findDuplicateDocumentNumber(' 0912-a/i/vjc/26 ', records)?.id).toBe('doc-2');
+    expect(findDuplicateDocumentNumber('0912-A/I/VJC/26', records, 'doc-2')).toBeNull();
+    expect(findDuplicateDocumentNumber('0912-B/I/VJC/26', records)).toBeNull();
+    expect(findDuplicateDocumentNumber('   ', records)).toBeNull();
   });
 
   it('computes line item subtotals and grand totals', () => {
@@ -135,7 +159,7 @@ describe('formatters', () => {
       'Penawaran_2311-A_P_VJC_26_PT.-Mitra-Natura-Raya.pdf',
     );
     expect(buildPdfFileName(SAMPLE_DOCUMENTS.invoice)).toBe(
-      'Invoice_0912_I_VJC_26_PPPSRS-BOGOR-VALLEY-APARTMENT.pdf',
+      'Invoice_0912-A_I_VJC_26_PPPSRS-BOGOR-VALLEY-APARTMENT.pdf',
     );
     expect(buildPdfFileName(SAMPLE_DOCUMENTS.surat_jalan)).toBe(
       'Surat-Jalan_0812_SJ_VJC_26_PPPSRS-BOGOR-VALLEY-APARTMENT.pdf',

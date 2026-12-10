@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   ChevronDown,
   ChevronUp,
   Download,
   FileCheck2,
+  FileText,
+  Hash,
   Loader2,
   Plus,
   RotateCcw,
-  Sparkles,
   Trash2,
-  Wand2,
 } from 'lucide-react';
 import { createDefaultDocument, createEmptyLineItem, SAMPLE_DOCUMENTS } from '../data/defaults';
 import {
@@ -20,6 +21,7 @@ import {
   type DocumentData,
   type DocumentType,
   type LineItem,
+  type SavedDocumentRecord,
 } from '../types/document';
 import {
   computeGrandTotal,
@@ -34,8 +36,10 @@ interface DocumentFormProps {
   doc: DocumentData;
   customers: CustomerRecord[];
   existingNumbers: string[];
+  duplicateRecord: SavedDocumentRecord | null;
   isAutoNumber: boolean;
   onToggleAutoNumber: (auto: boolean) => void;
+  onClearEditingRecord: () => void;
   onChange: (next: DocumentData) => void;
   onCustomerCreated: (customer: CustomerRecord) => void;
   onSaveToBucket: () => void;
@@ -50,8 +54,10 @@ export function DocumentForm({
   doc,
   customers,
   existingNumbers,
+  duplicateRecord,
   isAutoNumber,
   onToggleAutoNumber,
+  onClearEditingRecord,
   onChange,
   onCustomerCreated,
   onSaveToBucket,
@@ -65,10 +71,12 @@ export function DocumentForm({
   const autoTerbilang = formatTerbilang(grandTotal);
 
   const sequenceSuffix = /-\s*([A-Z]+)\//i.exec(doc.documentNumber)?.[1] ?? '';
+  const suggestedNumber = generateNextDocumentNumber(doc.type, doc.date, existingNumbers);
 
   function handleTypeSwitch(nextType: DocumentType) {
     if (nextType === doc.type) return;
     const matchesOldStampDefault = doc.includeStamp === (doc.type !== 'invoice');
+    onClearEditingRecord();
 
     onChange({
       ...doc,
@@ -100,6 +108,7 @@ export function DocumentForm({
 
   function handleLoadSample() {
     const sample = SAMPLE_DOCUMENTS[doc.type];
+    onClearEditingRecord();
     onToggleAutoNumber(false);
     onChange({
       ...sample,
@@ -109,6 +118,7 @@ export function DocumentForm({
 
   function handleReset() {
     const fresh = createDefaultDocument(doc.type);
+    onClearEditingRecord();
     onToggleAutoNumber(true);
     onChange({
       ...fresh,
@@ -148,59 +158,57 @@ export function DocumentForm({
   }
 
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      {/* Type Switcher + Preset Toolbar */}
-      <div className="border-b border-slate-200 p-4 sm:p-5 dark:border-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="grid grid-cols-3 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-            {DOC_TYPES.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => handleTypeSwitch(t)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
-                  doc.type === t
-                    ? 'bg-[#1d1478] text-white shadow-sm dark:bg-indigo-600'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                }`}
-              >
-                {DOCUMENT_TYPE_LABELS[t]}
-              </button>
-            ))}
-          </div>
+    <div className="ui-enter flex flex-col rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
+      {/* Top Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] p-4">
+        <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[var(--surface-sunken)] p-1">
+          {DOC_TYPES.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => handleTypeSwitch(t)}
+              className={`ui-transition flex h-8 items-center justify-center rounded-[6px] px-3 text-[13px] font-medium active:scale-[0.98] ${
+                doc.type === t
+                  ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-active)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>{DOCUMENT_TYPE_LABELS[t]}</span>
+            </button>
+          ))}
+        </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleLoadSample}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Isi Contoh Word</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset</span>
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleLoadSample}
+            className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-transparent px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+          >
+            <FileText className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+            <span>Contoh Word</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-transparent px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
+          >
+            <RotateCcw className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+            <span>Reset</span>
+          </button>
         </div>
       </div>
 
       {/* Form Body */}
-      <div className="space-y-6 p-4 sm:p-5">
+      <div className="space-y-5 p-4">
         {/* Document Metadata */}
-        <section className="space-y-4">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            Informasi Dokumen
+        <section className="space-y-3">
+          <h2 className="text-[13px] font-medium text-[var(--text-primary)]">
+            Informasi dokumen
           </h2>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                 Customer
               </label>
               <CustomerSelector
@@ -216,20 +224,20 @@ export function DocumentForm({
 
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-[12px] font-medium text-[var(--text-secondary)]">
                   {doc.type === 'penawaran'
-                    ? 'No. Hal'
+                    ? 'No. hal'
                     : doc.type === 'invoice'
-                      ? 'No. Invoice'
-                      : 'No. Surat'}
+                      ? 'No. invoice'
+                      : 'No. surat'}
                 </label>
                 {isAutoNumber && (
-                  <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1d1478] dark:bg-indigo-950/70 dark:text-indigo-300">
-                    Otomatis{sequenceSuffix ? ` • ${sequenceSuffix}` : ''}
+                  <span className="font-mono text-[12px] tabular-nums text-[var(--accent)]">
+                    Otomatis{sequenceSuffix ? ` · ${sequenceSuffix}` : ''}
                   </span>
                 )}
               </div>
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 <input
                   type="text"
                   value={doc.documentNumber}
@@ -237,28 +245,59 @@ export function DocumentForm({
                     onToggleAutoNumber(false);
                     onChange({ ...doc, documentNumber: e.target.value });
                   }}
-                  placeholder="0912/I/VJC/26"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20"
+                  placeholder={
+                    doc.type === 'penawaran'
+                      ? '2311-A/P/VJC/26'
+                      : doc.type === 'invoice'
+                        ? '0912-A/I/VJC/26'
+                        : '0812/SJ/VJC/26'
+                  }
+                  style={duplicateRecord ? { borderColor: 'var(--semantic-negative)' } : undefined}
+                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 <button
                   type="button"
                   onClick={handleEnableAutoNumber}
                   title="Hitung nomor otomatis berdasarkan tanggal & riwayat dokumen"
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                  className={`ui-transition inline-flex h-9 shrink-0 items-center gap-2 rounded-[8px] border px-3 text-[12px] font-medium active:scale-[0.98] ${
                     isAutoNumber
-                      ? 'border-indigo-200 bg-indigo-50 text-[#1d1478] dark:border-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
-                      : 'border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--hairline-strong)] bg-[var(--surface-page)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Wand2 className="h-3.5 w-3.5" />
+                  <Hash className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                   <span>Auto</span>
                 </button>
               </div>
+              {duplicateRecord && (
+                <div
+                  className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--hairline)] px-3 py-2 text-[12px] text-[var(--text-primary)]"
+                  style={{ backgroundColor: 'var(--semantic-negative-soft)' }}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <AlertCircle
+                      className="h-4 w-4 shrink-0"
+                      strokeWidth={1.5}
+                      style={{ color: 'var(--semantic-negative)' }}
+                    />
+                    <span>
+                      Nomor sudah digunakan ({duplicateRecord.customerName || duplicateRecord.fileName})
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleEnableAutoNumber}
+                    className="font-mono font-medium text-[var(--accent)] hover:underline"
+                  >
+                    Gunakan {suggestedNumber}
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                   Kota
                 </label>
                 <input
@@ -266,18 +305,18 @@ export function DocumentForm({
                   value={doc.city}
                   onChange={(e) => onChange({ ...doc, city: e.target.value })}
                   placeholder="Bogor"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20"
+                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                   Tanggal
                 </label>
                 <input
                   type="date"
                   value={doc.date}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20"
+                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-2 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
                 />
               </div>
             </div>
@@ -285,7 +324,7 @@ export function DocumentForm({
             {doc.type === 'penawaran' && (
               <>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                     Perihal
                   </label>
                   <input
@@ -293,18 +332,18 @@ export function DocumentForm({
                     value={doc.subject}
                     onChange={(e) => onChange({ ...doc, subject: e.target.value })}
                     placeholder="Penawaran Harga"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20"
+                    className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Teks Pembuka
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                    Teks pembuka
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={doc.introText}
                     onChange={(e) => onChange({ ...doc, introText: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20"
+                    className="ui-transition w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                   />
                 </div>
               </>
@@ -315,16 +354,21 @@ export function DocumentForm({
         {/* Line Items Editor */}
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Item Barang / Jasa ({doc.items.length})
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[13px] font-medium text-[var(--text-primary)]">
+                Daftar barang &amp; jasa
+              </h2>
+              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                {doc.items.length}
+              </span>
+            </div>
             <button
               type="button"
               onClick={addItem}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#1d1478] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#170f61] dark:bg-indigo-600 dark:hover:bg-indigo-500"
+              className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-transparent px-3 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98]"
             >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Tambah Item</span>
+              <Plus className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
+              <span>Tambah item</span>
             </button>
           </div>
 
@@ -334,11 +378,11 @@ export function DocumentForm({
               return (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-slate-700"
+                  className="space-y-3 rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-page)] p-3"
                 >
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="inline-flex items-center rounded-md bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-900 dark:bg-sky-950/80 dark:text-sky-300">
-                      Item #{idx + 1}
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                      #{String(idx + 1).padStart(2, '0')}
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -346,49 +390,52 @@ export function DocumentForm({
                         onClick={() => moveItem(idx, -1)}
                         disabled={idx === 0}
                         title="Pindah ke atas"
-                        className="rounded-lg p-1 text-slate-500 transition hover:bg-white hover:text-slate-800 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        aria-label={`Pindah item ${idx + 1} ke atas`}
+                        className="ui-transition inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:opacity-30"
                       >
-                        <ArrowUp className="h-3.5 w-3.5" />
+                        <ArrowUp className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                       </button>
                       <button
                         type="button"
                         onClick={() => moveItem(idx, 1)}
                         disabled={idx === doc.items.length - 1}
                         title="Pindah ke bawah"
-                        className="rounded-lg p-1 text-slate-500 transition hover:bg-white hover:text-slate-800 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        aria-label={`Pindah item ${idx + 1} ke bawah`}
+                        className="ui-transition inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] disabled:opacity-30"
                       >
-                        <ArrowDown className="h-3.5 w-3.5" />
+                        <ArrowDown className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                       </button>
                       <button
                         type="button"
                         onClick={() => removeItem(item.id)}
                         disabled={doc.items.length <= 1}
                         title="Hapus item"
-                        className="rounded-lg p-1 text-rose-500 transition hover:bg-rose-50 disabled:opacity-30 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                        aria-label={`Hapus item ${idx + 1}`}
+                        className="ui-transition inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--text-muted)] hover:bg-[var(--surface-raised)] hover:text-[var(--semantic-negative)] disabled:opacity-30"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>
 
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                        Description / Nama Barang
+                      <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                        Deskripsi barang
                       </label>
                       <input
                         type="text"
                         value={item.description}
                         onChange={(e) => updateItem(item.id, { description: e.target.value })}
                         placeholder="Nama atau spesifikasi barang"
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400"
+                        className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                       />
                     </div>
 
                     {doc.type === 'surat_jalan' ? (
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                          <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                             Qty
                           </label>
                           <input
@@ -400,28 +447,28 @@ export function DocumentForm({
                                 qty: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400"
+                            className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
                           />
                         </div>
                         <div className="col-span-2">
-                          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                            Keterangan (Serial Number / Catatan)
+                          <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                            Keterangan (serial number / catatan)
                           </label>
                           <input
                             type="text"
                             value={item.notes}
                             onChange={(e) => updateItem(item.id, { notes: e.target.value })}
                             placeholder="Contoh: CBT01913354100240"
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400"
+                            className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                           />
                         </div>
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <div className="grid grid-cols-12 gap-2.5">
+                        <div className="grid grid-cols-12 gap-2">
                           <div className="col-span-5">
-                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                              Unit Price (Rp)
+                            <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                              Harga satuan (Rp)
                             </label>
                             <input
                               type="number"
@@ -434,11 +481,11 @@ export function DocumentForm({
                                 });
                               }}
                               placeholder={doc.type === 'invoice' ? 'Opsional' : '0'}
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400"
+                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                           </div>
                           <div className="col-span-3">
-                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                            <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                               Qty
                             </label>
                             <input
@@ -450,14 +497,14 @@ export function DocumentForm({
                                   qty: Math.max(0, Number(e.target.value) || 0),
                                 })
                               }
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400"
+                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
                             />
                           </div>
                           <div className="col-span-4">
-                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                            <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                               Subtotal
                             </label>
-                            <div className="flex h-[34px] items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-bold text-slate-800 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-200">
+                            <div className="flex h-9 items-center justify-end rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] px-3 font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
                               {formatRupiah(subtotal)}
                             </div>
                           </div>
@@ -465,8 +512,8 @@ export function DocumentForm({
 
                         {doc.type === 'invoice' && item.unitPrice == null && (
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                              Subtotal Manual (jika Unit Price dikosongkan)
+                            <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                              Subtotal manual (jika harga satuan dikosongkan)
                             </label>
                             <input
                               type="number"
@@ -479,8 +526,8 @@ export function DocumentForm({
                                     raw === '' ? null : Math.max(0, Number(raw) || 0),
                                 });
                               }}
-                              placeholder="Masukkan nominal subtotal lump-sum"
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                              placeholder="Nominal subtotal lump-sum"
+                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                           </div>
                         )}
@@ -495,27 +542,27 @@ export function DocumentForm({
 
         {/* Live Grand Total & Terbilang */}
         {doc.type !== 'surat_jalan' && (
-          <section className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 dark:border-sky-900/80 dark:bg-sky-950/40">
+          <section className="rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-900 dark:text-sky-300">
-                Grand Total
+              <span className="text-[13px] font-medium text-[var(--text-secondary)]">
+                Grand total
               </span>
-              <span className="text-lg font-extrabold text-[#1d1478] dark:text-indigo-300">
+              <span className="font-mono text-[20px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
                 {formatRupiah(grandTotal)}
               </span>
             </div>
 
             {doc.type === 'invoice' && (
-              <div className="mt-2.5 border-t border-sky-200/80 pt-2.5 dark:border-sky-900/80">
-                <p className="text-xs italic text-slate-700 dark:text-slate-300">
-                  Otomatis: <span className="font-medium">{autoTerbilang}</span>
+              <div className="mt-3 border-t border-[var(--hairline)] pt-3">
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  Terbilang otomatis: <span className="font-medium text-[var(--text-primary)]">{autoTerbilang}</span>
                 </p>
                 <input
                   type="text"
                   value={doc.terbilangOverride}
                   onChange={(e) => onChange({ ...doc, terbilangOverride: e.target.value })}
-                  placeholder={`Override Terbilang (opsional): ${autoTerbilang}`}
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-[#1d1478] focus:ring-2 focus:ring-[#1d1478]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  placeholder={`Override terbilang (opsional): ${autoTerbilang}`}
+                  className="ui-transition mt-2 h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
               </div>
             )}
@@ -523,158 +570,158 @@ export function DocumentForm({
         )}
 
         {/* Collapsible Signature, Stamp & Footer Settings */}
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800">
+        <section className="rounded-[8px] border border-[var(--hairline)]">
           <button
             type="button"
             onClick={() => setShowSettings((prev) => !prev)}
-            className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60"
+            className="ui-transition flex h-10 w-full items-center justify-between px-3 text-left text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
           >
-            <span>Pengaturan Tanda Tangan, Stempel &amp; Catatan</span>
+            <span>Tanda tangan, stempel &amp; catatan</span>
             {showSettings ? (
-              <ChevronUp className="h-4 w-4 text-slate-400" />
+              <ChevronUp className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
             ) : (
-              <ChevronDown className="h-4 w-4 text-slate-400" />
+              <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
             )}
           </button>
 
           {showSettings && (
-            <div className="space-y-3.5 border-t border-slate-200 p-3.5 dark:border-slate-800">
+            <div className="space-y-3 border-t border-[var(--hairline)] p-3">
               <div className="flex flex-wrap gap-4">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     checked={doc.includeStamp}
                     onChange={(e) => onChange({ ...doc, includeStamp: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-[#1d1478] focus:ring-[#1d1478] dark:border-slate-600"
+                    className="h-4 w-4 rounded-[4px] border-[var(--hairline-strong)] accent-[var(--accent)]"
                   />
-                  <span>Sertakan Stempel &amp; Tanda Tangan VJC</span>
+                  <span>Stempel &amp; tanda tangan VJC</span>
                 </label>
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
                     checked={doc.includeWatermark}
                     onChange={(e) => onChange({ ...doc, includeWatermark: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-[#1d1478] focus:ring-[#1d1478] dark:border-slate-600"
+                    className="h-4 w-4 rounded-[4px] border-[var(--hairline-strong)] accent-[var(--accent)]"
                   />
-                  <span>Sertakan Watermark VJC</span>
+                  <span>Watermark VJC</span>
                 </label>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                    Nama Penandatangan
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                    Nama penandatangan
                   </label>
                   <input
                     type="text"
                     value={doc.signerName}
                     onChange={(e) => onChange({ ...doc, signerName: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                   />
                 </div>
 
                 {doc.type === 'invoice' && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      No. Telepon Penandatangan
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      No. telepon penandatangan
                     </label>
                     <input
                       type="text"
                       value={doc.signerPhone}
                       onChange={(e) => onChange({ ...doc, signerPhone: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
                     />
                   </div>
                 )}
 
                 {doc.type !== 'penawaran' && (
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Nama Penerima (kosongkan untuk garis kosong)
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      Nama penerima (kosongkan untuk garis kosong)
                     </label>
                     <input
                       type="text"
                       value={doc.receiverName}
                       onChange={(e) => onChange({ ...doc, receiverName: e.target.value })}
                       placeholder="(________________________)"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                     />
                   </div>
                 )}
               </div>
 
               {doc.type === 'penawaran' && (
-                <div className="grid grid-cols-1 gap-2.5">
+                <div className="grid grid-cols-1 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Catatan Penawaran Baris 1
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      Catatan penawaran baris 1
                     </label>
                     <input
                       type="text"
                       value={doc.penawaranNote1}
                       onChange={(e) => onChange({ ...doc, penawaranNote1: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Catatan Penawaran Baris 2
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      Catatan penawaran baris 2
                     </label>
                     <input
                       type="text"
                       value={doc.penawaranNote2}
                       onChange={(e) => onChange({ ...doc, penawaranNote2: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                     />
                   </div>
                 </div>
               )}
 
               {doc.type !== 'surat_jalan' && (
-                <div className="space-y-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                <div className="space-y-3 border-t border-[var(--hairline)] pt-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Syarat &amp; Ketentuan Footer
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      Syarat &amp; ketentuan footer
                     </label>
                     <input
                       type="text"
                       value={doc.footerTerms}
                       onChange={(e) => onChange({ ...doc, footerTerms: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                      Info Rekening Pembayaran
+                    <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      Info rekening pembayaran
                     </label>
                     <input
                       type="text"
                       value={doc.footerPayment}
                       onChange={(e) => onChange({ ...doc, footerPayment: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                     />
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
-                        Keterangan Sah
+                      <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                        Keterangan sah
                       </label>
                       <input
                         type="text"
                         value={doc.footerValidity}
                         onChange={(e) => onChange({ ...doc, footerValidity: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">
+                      <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                         Penutup
                       </label>
                       <input
                         type="text"
                         value={doc.footerClosing}
                         onChange={(e) => onChange({ ...doc, footerClosing: e.target.value })}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-[#1d1478] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] text-[var(--text-primary)]"
                       />
                     </div>
                   </div>
@@ -686,33 +733,33 @@ export function DocumentForm({
       </div>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="sticky bottom-0 z-10 flex flex-col gap-2 rounded-b-2xl border-t border-slate-200 bg-white/95 p-4 backdrop-blur sm:flex-row dark:border-slate-800 dark:bg-slate-900/95">
+      <div className="sticky bottom-0 z-10 flex flex-col gap-2 rounded-b-[12px] border-t border-[var(--hairline)] bg-[var(--surface-card)] p-4 sm:flex-row">
         <button
           type="button"
           onClick={onSaveToBucket}
-          disabled={isSaving || isDownloading}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#1d1478] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#170f61] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+          disabled={isSaving || isDownloading || Boolean(duplicateRecord) || !doc.documentNumber.trim()}
+          className="ui-transition inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-[8px] bg-[var(--btn-primary-bg)] px-4 text-[13px] font-medium text-[var(--btn-primary-fg)] hover:bg-[var(--btn-primary-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSaving ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.5} />
           ) : (
-            <FileCheck2 className="h-4 w-4" />
+            <FileCheck2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
           )}
-          <span>{isSaving ? 'Menyimpan PDF...' : 'Simpan ke Bucket & Buat PDF'}</span>
+          <span>{isSaving ? 'Menyimpan PDF' : 'Simpan & buat PDF'}</span>
         </button>
 
         <button
           type="button"
           onClick={onDownloadOnly}
           disabled={isSaving || isDownloading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="ui-transition inline-flex h-9 items-center justify-center gap-2 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-4 text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isDownloading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" strokeWidth={1.5} />
           ) : (
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
           )}
-          <span>Download PDF</span>
+          <span>Unduh PDF</span>
         </button>
       </div>
     </div>
