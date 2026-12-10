@@ -48,31 +48,6 @@ export function useAuth() {
     }
   }, []);
 
-  const signUp = useCallback(
-    async (
-      email: string,
-      password: string,
-      fullName?: string,
-    ): Promise<{ needsEmailConfirmation: boolean }> => {
-      if (!supabase) {
-        throw new Error('Supabase Auth belum dikonfigurasi.');
-      }
-      const trimmedName = fullName?.trim();
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: trimmedName
-          ? { data: { full_name: trimmedName } }
-          : undefined,
-      });
-      if (error) {
-        throw new Error(mapAuthError(error.message));
-      }
-      return { needsEmailConfirmation: !data.session };
-    },
-    [],
-  );
-
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -83,7 +58,6 @@ export function useAuth() {
     user: session?.user ?? null,
     isLoading,
     signIn,
-    signUp,
     signOut,
   };
 }

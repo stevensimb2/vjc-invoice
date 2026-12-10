@@ -6,7 +6,7 @@ import { LoginPage } from './components/LoginPage';
 import { Navbar, type AppTab } from './components/Navbar';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { SupabaseSetupModal } from './components/SupabaseSetupModal';
-import { createDefaultDocument, SAMPLE_DOCUMENTS } from './data/defaults';
+import { createDefaultDocument } from './data/defaults';
 import { useAuth } from './hooks/useAuth';
 import { useTheme } from './hooks/useTheme';
 import { listCustomers } from './lib/customerService';
@@ -62,10 +62,7 @@ function combineDbStatus(
 export function App() {
   const { isDark, toggleTheme } = useTheme();
   const auth = useAuth();
-  const [doc, setDoc] = useState<DocumentData>(() => ({
-    ...SAMPLE_DOCUMENTS.penawaran,
-    items: SAMPLE_DOCUMENTS.penawaran.items.map((item) => ({ ...item })),
-  }));
+  const [doc, setDoc] = useState<DocumentData>(() => createDefaultDocument('penawaran'));
   const [isAutoNumber, setIsAutoNumber] = useState(true);
   const [activeTab, setActiveTab] = useState<AppTab>('overview');
   const [savedDocs, setSavedDocs] = useState<SavedDocumentRecord[]>([]);
@@ -272,7 +269,6 @@ export function App() {
         isDark={isDark}
         onToggleTheme={toggleTheme}
         onSignIn={auth.signIn}
-        onSignUp={auth.signUp}
       />
     );
   }
@@ -283,10 +279,8 @@ export function App() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         savedCount={savedDocs.length}
-        dbStatus={dbStatus}
         isDark={isDark}
         onToggleTheme={toggleTheme}
-        onOpenSetup={() => setIsSetupOpen(true)}
         userEmail={auth.user?.email}
         onSignOut={auth.signOut}
       />
@@ -339,7 +333,7 @@ export function App() {
                   <Plus className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
                   <span>
                     Buat berikutnya (
-                    <span className="font-mono tabular-nums">{toast.nextNumber}</span>)
+                    <span className="tabular-nums">{toast.nextNumber}</span>)
                   </span>
                 </button>
               )}

@@ -4,7 +4,7 @@ import type {
   DocumentType,
   SavedDocumentRecord,
 } from '../types/document';
-import { computeGrandTotal, normalizeDocumentNumber } from '../utils/formatters';
+import { computeDocumentTotals, normalizeDocumentNumber } from '../utils/formatters';
 import { ensureCustomerExists } from './customerService';
 import {
   deleteLocalFile,
@@ -112,7 +112,7 @@ export async function saveDocumentPdf(
   };
 
   const filePath = `${doc.type}/${fileName}`;
-  const grandTotal = doc.type === 'surat_jalan' ? null : computeGrandTotal(doc.items);
+  const grandTotal = doc.type === 'surat_jalan' ? null : computeDocumentTotals(doc).grandTotal;
   const nowIso = new Date().toISOString();
 
   if (isSupabaseConfigured && supabase) {

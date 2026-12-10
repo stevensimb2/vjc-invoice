@@ -2,11 +2,15 @@ import { describe, expect, it } from 'bun:test';
 import { SAMPLE_DOCUMENTS } from '../../data/defaults';
 import {
   buildPdfFileName,
+  computeDocumentTotals,
   computeGrandTotal,
   computeItemSubtotal,
+  computeTaxAmount,
+  DEFAULT_INVOICE_TAX_RATE,
   findDuplicateDocumentNumber,
   formatIndonesianDate,
   formatRupiah,
+  formatTaxLabel,
   formatTerbilang,
   generateDocumentNumber,
   generateNextDocumentNumber,
@@ -164,5 +168,50 @@ describe('formatters', () => {
     expect(buildPdfFileName(SAMPLE_DOCUMENTS.surat_jalan)).toBe(
       'Surat-Jalan_0812_SJ_VJC_26_PPPSRS-BOGOR-VALLEY-APARTMENT.pdf',
     );
+  });
+
+  it('computes invoice tax and document totals accurately', () => {
+    expect(DEFAULT_INVOICE_TAX_RATE).toBe(11);
+    expect(computeTaxAmount(2_600_000, 11)).toBe(286_000);
+    expect(computeTaxAmount(1_000_000, 12.5)).toBe(125_000);
+    expect(formatTaxLabel(11)).toBe('PPN 11%');
+    expect(formatTaxLabel(12.5)).toBe('PPN 12.5%');
+
+    const invoiceNoTax = computeDocumentTotals({
+      ...SAMPLE_DOCUMENTS.invoice,
+      includeTax: false,
+      taxRate: 11,
+    });
+    expect(invoiceNoTax.subtotal).toBe(2_600_000);
+    expect(invoiceNoTax.includeTax).toBe(false);
+    expect(invoiceNoTax.taxAmount).toBe(0);
+    expect(invoiceNoTax.grandTotal).toBe(2_600_000);
+
+    const invoiceDefaultTax = computeDocumentTotals({
+      ...SAMPLE_DOCUMENTS.invoice,
+      includeTax: true,
+      taxRate: undefined,
+    });
+    expect(invoiceDefaultTax.includeTax).toBe(true);
+    expect(invoiceDefaultTax.taxRate).toBe(11);
+    expect(invoiceDefaultTax.taxAmount).toBe(286_000);
+    expect(invoiceDefaultTax.grandTotal).toBe(2_886_000);
+
+    const invoiceCustomTax = computeDocumentTotals({
+      ...SAMPLE_DOCUMENTS.invoice,
+      includeTax: true,
+      taxRate: 12,
+    });
+    expect(invoiceCustomTax.taxAmount).toBe(312_000);
+    expect(invoiceCustomTax.grandTotal).toBe(2_912_000);
+
+    const penawaranIgnoredTax = computeDocumentTotals({
+      ...SAMPLE_DOCUMENTS.penawaran,
+      includeTax: true,
+      taxRate: 11,
+    });
+    expect(penawaranIgnoredTax.includeTax).toBe(false);
+    expect(penawaranIgnoredTax.taxAmount).toBe(0);
+    expect(penawaranIgnoredTax.grandTotal).toBe(13_850_000);
   });
 });

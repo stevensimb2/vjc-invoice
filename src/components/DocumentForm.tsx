@@ -14,7 +14,12 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { createDefaultDocument, createEmptyLineItem, SAMPLE_DOCUMENTS } from '../data/defaults';
+import {
+  createDefaultDocument,
+  createEmptyLineItem,
+  getTodayIsoDate,
+  SAMPLE_DOCUMENTS,
+} from '../data/defaults';
 import {
   DOCUMENT_TYPE_LABELS,
   type CustomerRecord,
@@ -24,9 +29,11 @@ import {
   type SavedDocumentRecord,
 } from '../types/document';
 import {
-  computeGrandTotal,
+  computeDocumentTotals,
   computeItemSubtotal,
+  DEFAULT_INVOICE_TAX_RATE,
   formatRupiah,
+  formatTaxLabel,
   formatTerbilang,
   generateNextDocumentNumber,
 } from '../utils/formatters';
@@ -67,8 +74,8 @@ export function DocumentForm({
 }: DocumentFormProps) {
   const [showSettings, setShowSettings] = useState(false);
 
-  const grandTotal = computeGrandTotal(doc.items);
-  const autoTerbilang = formatTerbilang(grandTotal);
+  const totals = computeDocumentTotals(doc);
+  const autoTerbilang = formatTerbilang(totals.grandTotal);
 
   const sequenceSuffix = /-\s*([A-Z]+)\//i.exec(doc.documentNumber)?.[1] ?? '';
   const suggestedNumber = generateNextDocumentNumber(doc.type, doc.date, existingNumbers);
@@ -108,10 +115,13 @@ export function DocumentForm({
 
   function handleLoadSample() {
     const sample = SAMPLE_DOCUMENTS[doc.type];
+    const today = getTodayIsoDate();
     onClearEditingRecord();
-    onToggleAutoNumber(false);
+    onToggleAutoNumber(true);
     onChange({
       ...sample,
+      date: today,
+      documentNumber: generateNextDocumentNumber(doc.type, today, existingNumbers),
       items: sample.items.map((item) => ({ ...item })),
     });
   }
@@ -232,7 +242,7 @@ export function DocumentForm({
                       : 'No. surat'}
                 </label>
                 {isAutoNumber && (
-                  <span className="font-mono text-[12px] tabular-nums text-[var(--accent)]">
+                  <span className="text-[12px] tabular-nums text-[var(--accent)]">
                     Otomatis{sequenceSuffix ? ` · ${sequenceSuffix}` : ''}
                   </span>
                 )}
@@ -253,7 +263,7 @@ export function DocumentForm({
                         : '0812/SJ/VJC/26'
                   }
                   style={duplicateRecord ? { borderColor: 'var(--semantic-negative)' } : undefined}
-                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 <button
                   type="button"
@@ -287,7 +297,7 @@ export function DocumentForm({
                   <button
                     type="button"
                     onClick={handleEnableAutoNumber}
-                    className="font-mono font-medium text-[var(--accent)] hover:underline"
+                    className="font-medium text-[var(--accent)] hover:underline"
                   >
                     Gunakan {suggestedNumber}
                   </button>
@@ -316,7 +326,7 @@ export function DocumentForm({
                   type="date"
                   value={doc.date}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-2 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
+                  className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-2 text-[13px] tabular-nums text-[var(--text-primary)]"
                 />
               </div>
             </div>
@@ -348,6 +358,36 @@ export function DocumentForm({
                 </div>
               </>
             )}
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                Stempel &amp; tanda tangan
+              </label>
+              <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-[var(--surface-sunken)] p-1">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...doc, includeStamp: true })}
+                  className={`ui-transition h-8 rounded-[6px] px-3 text-[12px] font-medium active:scale-[0.98] ${
+                    doc.includeStamp
+                      ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-active)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Stempel &amp; tanda tangan VJC
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...doc, includeStamp: false })}
+                  className={`ui-transition h-8 rounded-[6px] px-3 text-[12px] font-medium active:scale-[0.98] ${
+                    !doc.includeStamp
+                      ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-active)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Kosongkan
+                </button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -358,7 +398,7 @@ export function DocumentForm({
               <h2 className="text-[13px] font-medium text-[var(--text-primary)]">
                 Daftar barang &amp; jasa
               </h2>
-              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+              <span className="text-[12px] tabular-nums text-[var(--text-muted)]">
                 {doc.items.length}
               </span>
             </div>
@@ -381,7 +421,7 @@ export function DocumentForm({
                   className="space-y-3 rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-page)] p-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                    <span className="text-[12px] tabular-nums text-[var(--text-muted)]">
                       #{String(idx + 1).padStart(2, '0')}
                     </span>
                     <div className="flex items-center gap-1">
@@ -447,7 +487,7 @@ export function DocumentForm({
                                 qty: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
+                            className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] tabular-nums text-[var(--text-primary)]"
                           />
                         </div>
                         <div className="col-span-2">
@@ -481,7 +521,7 @@ export function DocumentForm({
                                 });
                               }}
                               placeholder={doc.type === 'invoice' ? 'Opsional' : '0'}
-                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                           </div>
                           <div className="col-span-3">
@@ -497,14 +537,14 @@ export function DocumentForm({
                                   qty: Math.max(0, Number(e.target.value) || 0),
                                 })
                               }
-                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
+                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] tabular-nums text-[var(--text-primary)]"
                             />
                           </div>
                           <div className="col-span-4">
                             <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
                               Subtotal
                             </label>
-                            <div className="flex h-9 items-center justify-end rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] px-3 font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+                            <div className="flex h-9 items-center justify-end rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] px-3 text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
                               {formatRupiah(subtotal)}
                             </div>
                           </div>
@@ -527,7 +567,7 @@ export function DocumentForm({
                                 });
                               }}
                               placeholder="Nominal subtotal lump-sum"
-                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                              className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                           </div>
                         )}
@@ -540,22 +580,81 @@ export function DocumentForm({
           </div>
         </section>
 
-        {/* Live Grand Total & Terbilang */}
+        {/* Live Grand Total, Tax & Terbilang */}
         {doc.type !== 'surat_jalan' && (
-          <section className="rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-4">
+          <section className="space-y-3 rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-4">
+            {doc.type === 'invoice' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(doc.includeTax)}
+                    onChange={(e) =>
+                      onChange({
+                        ...doc,
+                        includeTax: e.target.checked,
+                        taxRate: doc.taxRate ?? DEFAULT_INVOICE_TAX_RATE,
+                      })
+                    }
+                    className="h-4 w-4 rounded-[4px] border-[var(--hairline-strong)] accent-[var(--accent)]"
+                  />
+                  <span>Sertakan pajak (PPN)</span>
+                </label>
+
+                {doc.includeTax && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12px] text-[var(--text-secondary)]">Tarif (%)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.5"
+                      value={doc.taxRate ?? DEFAULT_INVOICE_TAX_RATE}
+                      onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        onChange({
+                          ...doc,
+                          taxRate: Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0,
+                        });
+                      }}
+                      className="ui-transition h-8 w-20 rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-2 text-right text-[12px] tabular-nums text-[var(--text-primary)]"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {totals.includeTax && (
+              <div className="space-y-1 text-[12px]">
+                <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums text-[var(--text-primary)]">
+                    {formatRupiah(totals.subtotal)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <span>{formatTaxLabel(totals.taxRate)}</span>
+                  <span className="tabular-nums text-[var(--text-primary)]">
+                    {formatRupiah(totals.taxAmount)}
+                  </span>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-medium text-[var(--text-secondary)]">
                 Grand total
               </span>
-              <span className="font-mono text-[20px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
-                {formatRupiah(grandTotal)}
+              <span className="text-[20px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+                {formatRupiah(totals.grandTotal)}
               </span>
             </div>
 
             {doc.type === 'invoice' && (
-              <div className="mt-3 border-t border-[var(--hairline)] pt-3">
+              <div className="border-t border-[var(--hairline)] pt-3">
                 <p className="text-[12px] text-[var(--text-secondary)]">
-                  Terbilang otomatis: <span className="font-medium text-[var(--text-primary)]">{autoTerbilang}</span>
+                  Terbilang otomatis:{' '}
+                  <span className="font-medium text-[var(--text-primary)]">{autoTerbilang}</span>
                 </p>
                 <input
                   type="text"
@@ -569,7 +668,7 @@ export function DocumentForm({
           </section>
         )}
 
-        {/* Collapsible Signature, Stamp & Footer Settings */}
+        {/* Collapsible Watermark, Signer & Footer Settings */}
         <section className="rounded-[8px] border border-[var(--hairline)]">
           <button
             type="button"
@@ -587,15 +686,6 @@ export function DocumentForm({
           {showSettings && (
             <div className="space-y-3 border-t border-[var(--hairline)] p-3">
               <div className="flex flex-wrap gap-4">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
-                  <input
-                    type="checkbox"
-                    checked={doc.includeStamp}
-                    onChange={(e) => onChange({ ...doc, includeStamp: e.target.checked })}
-                    className="h-4 w-4 rounded-[4px] border-[var(--hairline-strong)] accent-[var(--accent)]"
-                  />
-                  <span>Stempel &amp; tanda tangan VJC</span>
-                </label>
                 <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] font-medium text-[var(--text-secondary)]">
                   <input
                     type="checkbox"
@@ -629,7 +719,7 @@ export function DocumentForm({
                       type="text"
                       value={doc.signerPhone}
                       onChange={(e) => onChange({ ...doc, signerPhone: e.target.value })}
-                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 font-mono text-[13px] tabular-nums text-[var(--text-primary)]"
+                      className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-page)] px-3 text-[13px] tabular-nums text-[var(--text-primary)]"
                     />
                   </div>
                 )}

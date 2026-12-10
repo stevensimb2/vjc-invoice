@@ -3,10 +3,12 @@ import autoTable, { type CellHookData, type RowInput, type Styles } from 'jspdf-
 import type { DocumentData } from '../types/document';
 import {
   buildPdfFileName,
+  computeDocumentTotals,
   computeGrandTotal,
   computeItemSubtotal,
   formatIndonesianDate,
   formatRupiah,
+  formatTaxLabel,
   formatTerbilang,
 } from '../utils/formatters';
 
@@ -143,9 +145,9 @@ function renderGridTable2Accent4(
   head: RowInput[],
   body: RowInput[],
   columnStyles: Record<number, Partial<Styles>>,
-  hasGrandTotalRow: boolean,
+  summaryRowCount: number,
 ): number {
-  const lastBodyIndex = body.length - 1;
+  const summaryStartIndex = summaryRowCount > 0 ? body.length - summaryRowCount : body.length;
 
   autoTable(pdf, {
     startY,
@@ -180,11 +182,11 @@ function renderGridTable2Accent4(
     },
     didParseCell: (data: CellHookData) => {
       if (data.section === 'body') {
-        const isGrandTotal = hasGrandTotalRow && data.row.index === lastBodyIndex;
-        if (!isGrandTotal && data.row.index % 2 === 0) {
+        const isSummaryRow = data.row.index >= summaryStartIndex;
+        if (!isSummaryRow && data.row.index % 2 === 0) {
           data.cell.styles.fillColor = BAND_BLUE;
         }
-        if (data.column.index === 0 && !isGrandTotal) {
+        if (data.column.index === 0 && !isSummaryRow) {
           data.cell.styles.fontStyle = 'bold';
         }
       }
@@ -282,7 +284,7 @@ function drawPenawaran(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAs
       3: { cellWidth: 12.0, halign: 'center' },
       4: { cellWidth: 32.5, halign: 'center' },
     },
-    true,
+    1,
   );
 
   let yBase = lastY + 8;
@@ -358,7 +360,7 @@ function drawInvoice(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAsse
   pdf.text(doc.documentNumber || '-', 56, metaY);
   const tableStartY = Math.max(98, metaY + 8);
 
-  const grandTotal = computeGrandTotal(doc.items);
+  const totals = computeDocumentTotals(doc);
   const bodyRows: RowInput[] = doc.items.map((item, idx) => [
     String(idx + 1),
     item.description || '-',
@@ -367,6 +369,20 @@ function drawInvoice(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAsse
     formatRupiah(computeItemSubtotal(item)),
   ]);
 
+  if (totals.includeTax) {
+    bodyRows.push([
+      {
+        content: formatTaxLabel(totals.taxRate),
+        colSpan: 4,
+        styles: { halign: 'center', fontStyle: 'bold' },
+      },
+      {
+        content: formatRupiah(totals.taxAmount),
+        styles: { halign: 'center', fontStyle: 'bold' },
+      },
+    ]);
+  }
+
   bodyRows.push([
     {
       content: 'Grand Total',
@@ -374,7 +390,7 @@ function drawInvoice(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAsse
       styles: { halign: 'center', fontStyle: 'bold' },
     },
     {
-      content: formatRupiah(grandTotal),
+      content: formatRupiah(totals.grandTotal),
       styles: { halign: 'center', fontStyle: 'bold' },
     },
   ]);
@@ -393,11 +409,11 @@ function drawInvoice(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAsse
       3: { cellWidth: 12.0, halign: 'center' },
       4: { cellWidth: 32.5, halign: 'center' },
     },
-    true,
+    totals.includeTax ? 2 : 1,
   );
 
   // Terbilang right-aligned directly below table
-  const terbilangText = doc.terbilangOverride.trim() || formatTerbilang(grandTotal);
+  const terbilangText = doc.terbilangOverride.trim() || formatTerbilang(totals.grandTotal);
   pdf.setFont('OpenSans', 'italic');
   pdf.setFontSize(10);
   pdf.setTextColor(0, 0, 0);
@@ -505,7 +521,7 @@ function drawSuratJalan(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfA
       2: { cellWidth: 12.7, halign: 'center' },
       3: { cellWidth: 48.0, halign: 'left' },
     },
-    false,
+    0,
   );
 
   let sigY = lastY + 16;

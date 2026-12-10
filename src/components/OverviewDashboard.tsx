@@ -299,7 +299,7 @@ export function OverviewDashboard({
           >
             <Users className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
             <span>Customer</span>
-            <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+            <span className="text-[12px] tabular-nums text-[var(--text-muted)]">
               {customers.length}
             </span>
           </button>
@@ -311,7 +311,7 @@ export function OverviewDashboard({
         <div className="grid grid-cols-1 divide-y divide-[var(--hairline)] rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:col-span-8">
           <div className="p-4">
             <div className="text-[12px] text-[var(--text-muted)]">Nilai invoice</div>
-            <p className="mt-2 truncate font-mono text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+            <p className="mt-2 truncate text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
               {formatRupiah(stats.invoiceTotal)}
             </p>
             <p className="mt-1 text-[12px] tabular-nums text-[var(--text-secondary)]">
@@ -321,7 +321,7 @@ export function OverviewDashboard({
 
           <div className="p-4">
             <div className="text-[12px] text-[var(--text-muted)]">Nilai penawaran</div>
-            <p className="mt-2 truncate font-mono text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+            <p className="mt-2 truncate text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
               {formatRupiah(stats.penawaranTotal)}
             </p>
             <p className="mt-1 text-[12px] tabular-nums text-[var(--text-secondary)]">
@@ -331,7 +331,7 @@ export function OverviewDashboard({
 
           <div className="p-4">
             <div className="text-[12px] text-[var(--text-muted)]">Customer terdaftar</div>
-            <p className="mt-2 font-mono text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
+            <p className="mt-2 text-[22px] leading-7 font-medium tabular-nums text-[var(--text-primary)]">
               {customers.length}
             </p>
             <button
@@ -347,7 +347,7 @@ export function OverviewDashboard({
         <div className="flex flex-col justify-between rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] p-4 shadow-[var(--shadow-card)] lg:col-span-4">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[12px] text-[var(--text-muted)]">Komposisi dokumen</span>
-            <span className="font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+            <span className="text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
               {stats.total} total
             </span>
           </div>
@@ -384,7 +384,7 @@ export function OverviewDashboard({
                 />
                 <span>Penawaran</span>
               </div>
-              <div className="mt-1 font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+              <div className="mt-1 text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
                 {stats.penawaranCount}
               </div>
             </div>
@@ -397,7 +397,7 @@ export function OverviewDashboard({
                 />
                 <span>Invoice</span>
               </div>
-              <div className="mt-1 font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+              <div className="mt-1 text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
                 {stats.invoiceCount}
               </div>
             </div>
@@ -410,7 +410,7 @@ export function OverviewDashboard({
                 />
                 <span>Surat Jalan</span>
               </div>
-              <div className="mt-1 font-mono text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
+              <div className="mt-1 text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
                 {stats.suratJalanCount}
               </div>
             </div>
@@ -426,7 +426,7 @@ export function OverviewDashboard({
               <h3 className="text-[14px] font-medium text-[var(--text-primary)]">
                 Direktori customer
               </h3>
-              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+              <span className="text-[12px] tabular-nums text-[var(--text-muted)]">
                 {customers.length}
               </span>
             </div>
@@ -501,7 +501,7 @@ export function OverviewDashboard({
                           {[c.phone, c.address].filter(Boolean).join(' · ')}
                         </p>
                       )}
-                      <p className="mt-1 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                      <p className="mt-1 text-[12px] tabular-nums text-[var(--text-muted)]">
                         {docCount} dokumen
                       </p>
                     </div>
@@ -569,7 +569,7 @@ export function OverviewDashboard({
                 }`}
               >
                 <span>{pill.label}</span>
-                <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                <span className="text-[12px] tabular-nums text-[var(--text-muted)]">
                   {pill.count}
                 </span>
               </button>
@@ -674,10 +674,10 @@ export function OverviewDashboard({
                       className="ui-transition hover:bg-[var(--surface-hover)]"
                     >
                       <td className="py-3 pr-3 pl-4">
-                        <div className="font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+                        <div className="text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
                           {rec.documentNumber || '-'}
                         </div>
-                        <div className="mt-1 font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+                        <div className="mt-1 text-[12px] tabular-nums text-[var(--text-muted)]">
                           {rec.fileName} · {formatFileSize(rec.fileSize)}
                         </div>
                       </td>
@@ -687,10 +687,10 @@ export function OverviewDashboard({
                       <td className="px-3 py-3 text-[13px] text-[var(--text-primary)]">
                         {rec.customerName || '-'}
                       </td>
-                      <td className="px-3 py-3 font-mono text-[12px] tabular-nums text-[var(--text-secondary)]">
+                      <td className="px-3 py-3 text-[12px] tabular-nums text-[var(--text-secondary)]">
                         {formatIndonesianDate(rec.date, true)}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+                      <td className="px-3 py-3 text-right text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
                         {rec.grandTotal != null ? formatRupiah(rec.grandTotal) : '-'}
                       </td>
                       <td className="px-3 py-3 text-[12px] text-[var(--text-muted)]">
@@ -761,12 +761,12 @@ export function OverviewDashboard({
           <div className="ui-enter flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-[12px] border border-[var(--hairline)] bg-[var(--surface-card)] shadow-[var(--shadow-float)]">
             <div className="flex items-center justify-between border-b border-[var(--hairline)] px-4 py-3">
               <div>
-                <h3 className="font-mono text-[13px] font-medium text-[var(--text-primary)]">
+                <h3 className="text-[13px] font-medium text-[var(--text-primary)]">
                   {previewModal.record.fileName}
                 </h3>
                 <p className="mt-1 text-[12px] text-[var(--text-muted)]">
                   {previewModal.record.customerName} ·{' '}
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {previewModal.record.documentNumber}
                   </span>
                 </p>

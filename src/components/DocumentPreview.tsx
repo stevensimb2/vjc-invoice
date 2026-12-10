@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentData } from '../types/document';
 import {
-  computeGrandTotal,
+  computeDocumentTotals,
   computeItemSubtotal,
   formatIndonesianDate,
   formatRupiah,
+  formatTaxLabel,
   formatTerbilang,
 } from '../utils/formatters';
 
@@ -41,8 +42,8 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
   }, []);
 
   const scale = zoomMode === 'fit' ? fitScale : Number(zoomMode);
-  const grandTotal = computeGrandTotal(doc.items);
-  const terbilangText = doc.terbilangOverride.trim() || formatTerbilang(grandTotal);
+  const totals = computeDocumentTotals(doc);
+  const terbilangText = doc.terbilangOverride.trim() || formatTerbilang(totals.grandTotal);
   const receiverLabel = doc.receiverName.trim()
     ? `(${doc.receiverName.trim()})`
     : '(________________________)';
@@ -56,7 +57,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
             Pratinjau A4
           </span>
           <span className="h-4 w-px bg-[var(--hairline-strong)]" aria-hidden="true" />
-          <span className="font-mono text-[12px] tabular-nums text-[var(--text-primary)]">
+          <span className="text-[12px] tabular-nums text-[var(--text-primary)]">
             {doc.documentNumber || '-'}
           </span>
         </div>
@@ -73,7 +74,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
               key={opt.id}
               type="button"
               onClick={() => setZoomMode(opt.id)}
-              className={`ui-transition h-7 rounded-[6px] px-2 font-mono text-[12px] font-medium tabular-nums active:scale-[0.98] ${
+              className={`ui-transition h-7 rounded-[6px] px-2 text-[12px] font-medium tabular-nums active:scale-[0.98] ${
                 zoomMode === opt.id
                   ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-[var(--shadow-active)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -205,7 +206,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
                           Grand Total
                         </td>
                         <td className="border-t border-b border-l border-[#60CAF3] px-2 py-1.5 text-center">
-                          {formatRupiah(grandTotal)}
+                          {formatRupiah(totals.subtotal)}
                         </td>
                       </tr>
                     </tbody>
@@ -314,6 +315,19 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
                           </td>
                         </tr>
                       ))}
+                      {totals.includeTax && (
+                        <tr className="bg-transparent font-bold">
+                          <td
+                            colSpan={4}
+                            className="border-t border-b border-[#60CAF3] px-2 py-1.5 text-center"
+                          >
+                            {formatTaxLabel(totals.taxRate)}
+                          </td>
+                          <td className="border-t border-b border-l border-[#60CAF3] px-2 py-1.5 text-center">
+                            {formatRupiah(totals.taxAmount)}
+                          </td>
+                        </tr>
+                      )}
                       <tr className="bg-transparent font-bold">
                         <td
                           colSpan={4}
@@ -322,7 +336,7 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
                           Grand Total
                         </td>
                         <td className="border-t border-b border-l border-[#60CAF3] px-2 py-1.5 text-center">
-                          {formatRupiah(grandTotal)}
+                          {formatRupiah(totals.grandTotal)}
                         </td>
                       </tr>
                     </tbody>

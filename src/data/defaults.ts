@@ -1,5 +1,5 @@
 import type { DocumentData, DocumentType, LineItem } from '../types/document';
-import { generateDocumentNumber } from '../utils/formatters';
+import { DEFAULT_INVOICE_TAX_RATE, generateDocumentNumber } from '../utils/formatters';
 
 export const DEFAULT_INTRO_TEXT =
   'Sehubungan dengan adanya permintaan penawaran harga, maka dengan ini kami Vens Jaya Computindo memberikan penawaran harga. Berikut spesifikasi yang bapak/ibu minta dan harganya. Harga dan ketersediaan barang bisa berubah sewaktu-waktu.';
@@ -24,7 +24,7 @@ export function createEmptyLineItem(id?: string): LineItem {
   };
 }
 
-function getTodayIsoDate(): string {
+export function getTodayIsoDate(): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -43,6 +43,8 @@ export function createDefaultDocument(type: DocumentType): DocumentData {
     subject: 'Penawaran Harga',
     introText: DEFAULT_INTRO_TEXT,
     items: [createEmptyLineItem('item-1')],
+    includeTax: false,
+    taxRate: DEFAULT_INVOICE_TAX_RATE,
     terbilangOverride: '',
     includeStamp: type !== 'invoice',
     includeWatermark: true,
@@ -78,6 +80,8 @@ export const SAMPLE_DOCUMENTS: Record<DocumentType, DocumentData> = {
       },
     ],
     terbilangOverride: '',
+    includeTax: false,
+    taxRate: DEFAULT_INVOICE_TAX_RATE,
     includeStamp: true,
     includeWatermark: true,
     signerName: 'Vens Jaya Computindo',
@@ -117,6 +121,8 @@ export const SAMPLE_DOCUMENTS: Record<DocumentType, DocumentData> = {
       },
     ],
     terbilangOverride: '',
+    includeTax: false,
+    taxRate: DEFAULT_INVOICE_TAX_RATE,
     includeStamp: false,
     includeWatermark: true,
     signerName: 'Vens Jaya Computindo',
@@ -148,6 +154,8 @@ export const SAMPLE_DOCUMENTS: Record<DocumentType, DocumentData> = {
       },
     ],
     terbilangOverride: '',
+    includeTax: false,
+    taxRate: DEFAULT_INVOICE_TAX_RATE,
     includeStamp: true,
     includeWatermark: true,
     signerName: 'Vens Jaya Computindo',

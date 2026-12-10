@@ -261,9 +261,57 @@ export function computeItemSubtotal(item: LineItem): number {
   return unitPrice * qty;
 }
 
-/** Computes the grand total across all line items. */
+export const DEFAULT_INVOICE_TAX_RATE = 11;
+
+/** Computes the grand total across all line items (before tax). */
 export function computeGrandTotal(items: LineItem[]): number {
   return items.reduce((sum, item) => sum + computeItemSubtotal(item), 0);
+}
+
+/** Computes rounded tax amount from a subtotal and percentage rate. */
+export function computeTaxAmount(
+  subtotal: number,
+  taxRate = DEFAULT_INVOICE_TAX_RATE,
+): number {
+  const safeSubtotal = Number.isFinite(subtotal) ? subtotal : 0;
+  const safeRate = Number.isFinite(taxRate) && taxRate > 0 ? taxRate : 0;
+  return Math.round(safeSubtotal * (safeRate / 100));
+}
+
+/** Formats the Invoice tax row label (e.g. "PPN 11%"). */
+export function formatTaxLabel(taxRate = DEFAULT_INVOICE_TAX_RATE): string {
+  const safeRate =
+    Number.isFinite(taxRate) && taxRate >= 0 ? taxRate : DEFAULT_INVOICE_TAX_RATE;
+  const formatted = Number.isInteger(safeRate)
+    ? String(safeRate)
+    : String(Number(safeRate.toFixed(2)));
+  return `PPN ${formatted}%`;
+}
+
+/** Computes subtotal, optional Invoice tax, and grand total consistently across UI, storage, and PDF. */
+export function computeDocumentTotals(
+  doc: Pick<DocumentData, 'type' | 'items' | 'includeTax' | 'taxRate'>,
+): {
+  subtotal: number;
+  includeTax: boolean;
+  taxRate: number;
+  taxAmount: number;
+  grandTotal: number;
+} {
+  const subtotal = computeGrandTotal(doc.items);
+  const includeTax = doc.type === 'invoice' && Boolean(doc.includeTax);
+  const taxRate =
+    typeof doc.taxRate === 'number' && Number.isFinite(doc.taxRate) && doc.taxRate >= 0
+      ? doc.taxRate
+      : DEFAULT_INVOICE_TAX_RATE;
+  const taxAmount = includeTax ? computeTaxAmount(subtotal, taxRate) : 0;
+  return {
+    subtotal,
+    includeTax,
+    taxRate,
+    taxAmount,
+    grandTotal: subtotal + taxAmount,
+  };
 }
 
 function sanitizeSlugSegment(value: string): string {

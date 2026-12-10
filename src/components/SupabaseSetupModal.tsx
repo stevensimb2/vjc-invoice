@@ -225,10 +225,10 @@ export function SupabaseSetupModal({ isOpen, dbStatus, onClose }: SupabaseSetupM
         <div className="space-y-4 overflow-y-auto p-5 text-[13px] text-[var(--text-secondary)]">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-page)] p-3 leading-relaxed">
             <span className="max-w-md">
-              Skema memakai kebijakan RLS <code className="font-mono text-[12px]">authenticated</code>{' '}
-              untuk tabel <code className="font-mono text-[12px]">customers</code>,{' '}
-              <code className="font-mono text-[12px]">generated_documents</code>, dan bucket{' '}
-              <code className="font-mono text-[12px]">{SUPABASE_BUCKET}</code>.
+              Skema memakai kebijakan RLS <code className="text-[12px]">authenticated</code>{' '}
+              untuk tabel <code className="text-[12px]">customers</code>,{' '}
+              <code className="text-[12px]">generated_documents</code>, dan bucket{' '}
+              <code className="text-[12px]">{SUPABASE_BUCKET}</code>.
             </span>
             <a
               href={SUPABASE_SQL_EDITOR_URL}
@@ -268,7 +268,7 @@ export function SupabaseSetupModal({ isOpen, dbStatus, onClose }: SupabaseSetupM
                 )}
               </button>
             </div>
-            <pre className="max-h-52 overflow-auto rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-3 font-mono text-[12px] text-[var(--text-primary)]">
+            <pre className="max-h-52 overflow-auto rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-3 text-[12px] text-[var(--text-primary)]">
               <code>{SQL_SNIPPET}</code>
             </pre>
           </div>
@@ -300,7 +300,7 @@ export function SupabaseSetupModal({ isOpen, dbStatus, onClose }: SupabaseSetupM
                 )}
               </button>
             </div>
-            <pre className="overflow-x-auto rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-3 font-mono text-[12px] text-[var(--text-primary)]">
+            <pre className="overflow-x-auto rounded-[8px] border border-[var(--hairline)] bg-[var(--surface-sunken)] p-3 text-[12px] text-[var(--text-primary)]">
               <code>{ENV_TEMPLATE}</code>
             </pre>
           </div>

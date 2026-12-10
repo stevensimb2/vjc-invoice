@@ -64,4 +64,24 @@ describe('pdfGenerator', () => {
     expect(result.bytes.length).toBeGreaterThan(50_000);
     expect(countPdfPages(result.bytes)).toBeGreaterThanOrEqual(2);
   });
+
+  it('generates valid invoice PDFs with PPN tax row and stamp toggles', async () => {
+    for (const includeStamp of [true, false]) {
+      const result = await generateDocumentPdf(
+        {
+          ...SAMPLE_DOCUMENTS.invoice,
+          includeTax: true,
+          taxRate: 11,
+          includeStamp,
+        },
+        assets,
+      );
+
+      const header = Buffer.from(result.bytes.slice(0, 5)).toString('ascii');
+      expect(header).toBe('%PDF-');
+      expect(result.bytes.length).toBeGreaterThan(50_000);
+      expect(result.blob.type).toBe('application/pdf');
+      expect(countPdfPages(result.bytes)).toBe(1);
+    }
+  });
 });

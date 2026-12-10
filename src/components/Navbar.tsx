@@ -1,15 +1,4 @@
-import {
-  AlertTriangle,
-  Database,
-  FilePlus2,
-  HardDrive,
-  LayoutDashboard,
-  LogOut,
-  Moon,
-  Sun,
-} from 'lucide-react';
-import { SUPABASE_BUCKET } from '../lib/supabase';
-import type { DatabaseConnectionStatus } from '../types/document';
+import { FilePlus2, LayoutDashboard, LogOut, Moon, Sun } from 'lucide-react';
 
 export type AppTab = 'overview' | 'editor';
 
@@ -17,10 +6,8 @@ interface NavbarProps {
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
   savedCount: number;
-  dbStatus: DatabaseConnectionStatus;
   isDark: boolean;
   onToggleTheme: () => void;
-  onOpenSetup: () => void;
   userEmail?: string | null;
   onSignOut: () => void;
 }
@@ -29,27 +16,20 @@ export function Navbar({
   activeTab,
   onTabChange,
   savedCount,
-  dbStatus,
   isDark,
   onToggleTheme,
-  onOpenSetup,
   userEmail,
   onSignOut,
 }: NavbarProps) {
-  const statusLabel =
-    dbStatus === 'connected'
-      ? 'Terhubung'
-      : dbStatus === 'migration_required'
-        ? 'Setup SQL'
-        : 'Lokal';
-
   return (
     <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--surface-card)] ui-transition">
       <div className="mx-auto flex min-h-14 max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-2 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#1d1478] text-[12px] font-semibold text-white dark:border dark:border-white/15">
-            VJC
-          </div>
+          <img
+            src="/assets/vjc-logo.png"
+            alt="Vens Jaya Computindo"
+            className="h-8 w-8 shrink-0 rounded-[8px] object-cover"
+          />
           <h1 className="text-[15px] font-semibold leading-5 text-[var(--text-primary)]">
             VJC Document Generator
           </h1>
@@ -71,7 +51,7 @@ export function Navbar({
             >
               <LayoutDashboard className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
               <span>Overview</span>
-              <span className="font-mono text-[12px] tabular-nums text-[var(--text-muted)]">
+              <span className="text-[12px] tabular-nums text-[var(--text-muted)]">
                 {savedCount}
               </span>
             </button>
@@ -88,30 +68,6 @@ export function Navbar({
               <span>Buat Dokumen</span>
             </button>
           </nav>
-
-          <button
-            type="button"
-            onClick={onOpenSetup}
-            title={`Konfigurasi penyimpanan (bucket: ${SUPABASE_BUCKET})`}
-            className="ui-transition inline-flex h-8 items-center gap-2 rounded-[8px] border border-[var(--hairline)] bg-transparent px-3 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] active:scale-[0.98]"
-          >
-            {dbStatus === 'connected' ? (
-              <Database
-                className="h-4 w-4 shrink-0"
-                strokeWidth={1.5}
-                style={{ color: 'var(--semantic-positive)' }}
-              />
-            ) : dbStatus === 'migration_required' ? (
-              <AlertTriangle
-                className="h-4 w-4 shrink-0"
-                strokeWidth={1.5}
-                style={{ color: 'var(--semantic-warning)' }}
-              />
-            ) : (
-              <HardDrive className="h-4 w-4 shrink-0 text-[var(--text-muted)]" strokeWidth={1.5} />
-            )}
-            <span className="hidden sm:inline">{statusLabel}</span>
-          </button>
 
           <button
             type="button"

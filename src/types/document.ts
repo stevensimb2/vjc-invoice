@@ -38,6 +38,8 @@ export interface DocumentData {
   subject: string; // Penawaran Perihal
   introText: string; // Penawaran opening paragraph
   items: LineItem[];
+  includeTax?: boolean; // Invoice tax (PPN) row toggle
+  taxRate?: number; // Invoice tax percentage (default 11)
   terbilangOverride: string; // Invoice manual override; empty = auto-computed
   includeStamp: boolean;
   includeWatermark: boolean;
