@@ -168,4 +168,17 @@ grant select, insert, update, delete on table public.generated_documents to auth
 grant all on table public.customers to service_role;
 grant all on table public.generated_documents to service_role;
 
+-- 6. Lightweight read-only keepalive RPC (prevents free-tier auto-pausing)
+create or replace function public.keepalive()
+returns timestamptz
+language sql
+stable
+set search_path = ''
+as $$
+  select now();
+$$;
+
+revoke all on function public.keepalive() from public;
+grant execute on function public.keepalive() to anon, authenticated;
+
 notify pgrst, 'reload schema';
