@@ -84,4 +84,64 @@ describe('pdfGenerator', () => {
       expect(countPdfPages(result.bytes)).toBe(1);
     }
   });
+
+  it('generates valid PDFs with multi-line item descriptions across all document types and paginates cleanly', async () => {
+    const multilineItems = [
+      {
+        id: 'ml-1',
+        description: 'Laptop ThinkPad X1 Carbon\n- Intel Core i7 Gen 13\r\n- RAM 16GB LPDDR5\n\nGaransi Resmi 3 Tahun',
+        unitPrice: 24_500_000,
+        qty: 2,
+        manualSubtotal: null,
+        notes: 'SN-ML-001',
+      },
+      {
+        id: 'ml-2',
+        description: '   \n  ',
+        unitPrice: 500_000,
+        qty: 1,
+        manualSubtotal: null,
+        notes: 'Fallback kosong',
+      },
+    ];
+
+    for (const key of ['penawaran', 'invoice', 'surat_jalan'] as const) {
+      const result = await generateDocumentPdf(
+        {
+          ...SAMPLE_DOCUMENTS[key],
+          items: multilineItems,
+        },
+        assets,
+      );
+
+      const header = Buffer.from(result.bytes.slice(0, 5)).toString('ascii');
+      expect(header).toBe('%PDF-');
+      expect(result.bytes.length).toBeGreaterThan(50_000);
+      expect(result.blob.type).toBe('application/pdf');
+      expect(countPdfPages(result.bytes)).toBe(1);
+    }
+
+    const manyMultilineItems = Array.from({ length: 10 }, (_, idx) => ({
+      id: `ml-many-${idx + 1}`,
+      description: `Paket Server & Networking #${idx + 1}\n- Rackmount Chassis 2U\n- Dual Redundant PSU\n- Kabel Fiber Optic 10m`,
+      unitPrice: 7_500_000,
+      qty: 1,
+      manualSubtotal: null,
+      notes: `Batch ${idx + 1}`,
+    }));
+
+    const multiPageResult = await generateDocumentPdf(
+      {
+        ...SAMPLE_DOCUMENTS.invoice,
+        items: manyMultilineItems,
+      },
+      assets,
+    );
+
+    const multiHeader = Buffer.from(multiPageResult.bytes.slice(0, 5)).toString('ascii');
+    expect(multiHeader).toBe('%PDF-');
+    expect(multiPageResult.bytes.length).toBeGreaterThan(50_000);
+    expect(multiPageResult.blob.type).toBe('application/pdf');
+    expect(countPdfPages(multiPageResult.bytes)).toBeGreaterThanOrEqual(2);
+  });
 });

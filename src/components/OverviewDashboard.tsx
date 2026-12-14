@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   FileCheck2,
+  FileOutput,
   Loader2,
   Plus,
   RefreshCw,
@@ -40,6 +41,7 @@ interface OverviewDashboardProps {
   isLoading: boolean;
   onRefresh: () => void;
   onLoadToEditor: (payload: DocumentData, recordId?: string) => void;
+  onConvertToInvoice: (payload: DocumentData) => void;
   onCreateNew: (type: DocumentType, customer?: CustomerRecord) => void;
   onOpenSetup: () => void;
   onCustomerChanged: () => void;
@@ -55,6 +57,7 @@ export function OverviewDashboard({
   isLoading,
   onRefresh,
   onLoadToEditor,
+  onConvertToInvoice,
   onCreateNew,
   onOpenSetup,
   onCustomerChanged,
@@ -398,6 +401,18 @@ export function OverviewDashboard({
                           <UploadCloud className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                         </button>
                       )}
+                      {rec.type === 'penawaran' && rec.payload && (
+                        <button
+                          type="button"
+                          onClick={() => onConvertToInvoice(rec.payload!)}
+                          disabled={busy}
+                          title="Jadikan Invoice"
+                          aria-label={`Jadikan Invoice ${rec.documentNumber || rec.fileName}`}
+                          className="ui-transition inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-transparent text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+                        >
+                          <FileOutput className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -642,7 +657,7 @@ export function OverviewDashboard({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[660px] border-collapse text-left">
+            <table className="w-full min-w-[760px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-[var(--hairline)] text-[12px] font-medium text-[var(--text-muted)]">
                   <th className="py-3 pr-3 pl-4">Nomor dokumen</th>
@@ -719,6 +734,18 @@ export function OverviewDashboard({
                               <span>Edit</span>
                             </button>
                           )}
+                          {rec.type === 'penawaran' && rec.payload && (
+                            <button
+                              type="button"
+                              onClick={() => onConvertToInvoice(rec.payload!)}
+                              disabled={busy}
+                              title="Jadikan Invoice dari penawaran ini"
+                              className="ui-transition inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[var(--hairline)] bg-[var(--accent-soft)] px-2.5 text-[12px] font-medium text-[var(--accent)] hover:border-[var(--accent)] active:scale-[0.98] disabled:opacity-50"
+                            >
+                              <FileOutput className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                              <span>Jadikan Invoice</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDeleteDoc(rec)}
@@ -767,6 +794,20 @@ export function OverviewDashboard({
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {previewSidebar.record.type === 'penawaran' && previewSidebar.record.payload && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const payload = previewSidebar.record.payload!;
+                        setPreviewSidebar(null);
+                        onConvertToInvoice(payload);
+                      }}
+                      className="ui-transition inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--accent)] bg-[var(--accent-soft)] px-3 text-[12px] font-medium text-[var(--accent)] hover:opacity-90 active:scale-[0.98]"
+                    >
+                      <FileOutput className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                      <span>Jadikan Invoice</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>

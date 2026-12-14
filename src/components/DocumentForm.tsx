@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   FileCheck2,
+  FileOutput,
   FileText,
   Hash,
   Loader2,
@@ -48,6 +49,7 @@ interface DocumentFormProps {
   onClearEditingRecord: () => void;
   onChange: (next: DocumentData) => void;
   onCustomerCreated: (customer: CustomerRecord) => void;
+  onConvertToInvoice: () => void;
   onSaveToBucket: () => void;
   isSaving: boolean;
 }
@@ -64,6 +66,7 @@ export function DocumentForm({
   onClearEditingRecord,
   onChange,
   onCustomerCreated,
+  onConvertToInvoice,
   onSaveToBucket,
   isSaving,
 }: DocumentFormProps) {
@@ -455,15 +458,19 @@ export function DocumentForm({
 
                   <div className="space-y-3">
                     <div>
-                      <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                      <label
+                        htmlFor={`item-description-${item.id}`}
+                        className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+                      >
                         Deskripsi barang
                       </label>
-                      <input
-                        type="text"
+                      <textarea
+                        id={`item-description-${item.id}`}
+                        rows={Math.max(2, Math.min(8, item.description.split(/\r\n|\r|\n/).length))}
                         value={item.description}
                         onChange={(e) => updateItem(item.id, { description: e.target.value })}
-                        placeholder="Nama atau spesifikasi barang"
-                        className="ui-transition h-9 w-full rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                        placeholder="Nama atau spesifikasi barang (Enter untuk baris baru)"
+                        className="ui-transition w-full resize-y rounded-[8px] border border-[var(--hairline-strong)] bg-[var(--surface-card)] px-3 py-2 text-[13px] leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                       />
                     </div>
 
@@ -818,7 +825,19 @@ export function DocumentForm({
       </div>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="sticky bottom-0 z-10 flex rounded-b-[12px] border-t border-[var(--hairline)] bg-[var(--surface-card)] p-4">
+      <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 rounded-b-[12px] border-t border-[var(--hairline)] bg-[var(--surface-card)] p-4">
+        {doc.type === 'penawaran' && (
+          <button
+            type="button"
+            onClick={onConvertToInvoice}
+            disabled={isSaving}
+            title="Ubah penawaran ini menjadi draf Invoice baru"
+            className="ui-transition inline-flex h-9 items-center justify-center gap-2 rounded-[8px] border border-[var(--accent)] bg-[var(--accent-soft)] px-3 text-[13px] font-medium text-[var(--accent)] hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <FileOutput className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+            <span>Jadikan Invoice</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onSaveToBucket}

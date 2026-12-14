@@ -184,8 +184,8 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
                           <td className="border-t border-b border-[#60CAF3] px-2 py-1.5 text-center font-bold">
                             {idx + 1}
                           </td>
-                          <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-left">
-                            {item.description || '-'}
+                          <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-left leading-[1.35] whitespace-pre-wrap break-words">
+                            {item.description.trim() ? item.description : '-'}
                           </td>
                           <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-center">
                             {item.unitPrice != null ? formatRupiah(item.unitPrice) : '-'}
@@ -301,8 +301,8 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
                           <td className="border-t border-b border-[#60CAF3] px-2 py-1.5 text-center font-bold">
                             {idx + 1}
                           </td>
-                          <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-left">
-                            {item.description || '-'}
+                          <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-left leading-[1.35] whitespace-pre-wrap break-words">
+                            {item.description.trim() ? item.description : '-'}
                           </td>
                           <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-center">
                             {item.unitPrice != null ? formatRupiah(item.unitPrice) : ''}
@@ -436,8 +436,8 @@ export function DocumentPreview({ doc }: DocumentPreviewProps) {
                           <td className="border-t border-b border-[#60CAF3] px-2 py-1.5 text-center font-bold">
                             {idx + 1}
                           </td>
-                          <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-left">
-                            {item.description || '-'}
+                          <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-left leading-[1.35] whitespace-pre-wrap break-words">
+                            {item.description.trim() ? item.description : '-'}
                           </td>
                           <td className="border border-r-0 border-[#60CAF3] px-2 py-1.5 text-center">
                             {item.qty}

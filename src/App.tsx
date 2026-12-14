@@ -6,7 +6,7 @@ import { LoginPage } from './components/LoginPage';
 import { Navbar, type AppTab } from './components/Navbar';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { SupabaseSetupModal } from './components/SupabaseSetupModal';
-import { createDefaultDocument } from './data/defaults';
+import { convertPenawaranToInvoice, createDefaultDocument } from './data/defaults';
 import { useAuth } from './hooks/useAuth';
 import { useTheme } from './hooks/useTheme';
 import { listCustomers } from './lib/customerService';
@@ -246,6 +246,21 @@ export function App() {
     setToast(null);
   }
 
+  function handleConvertToInvoice(sourceDoc: DocumentData) {
+    const allNumbers = savedDocs.map((d) => d.documentNumber);
+    const converted = convertPenawaranToInvoice(sourceDoc, allNumbers);
+    setEditingRecordId(null);
+    setIsAutoNumber(true);
+    setDoc(converted);
+    setActiveTab('editor');
+    setToast({
+      type: 'success',
+      message: sourceDoc.documentNumber.trim()
+        ? `Penawaran ${sourceDoc.documentNumber.trim()} dijadikan draf Invoice (${converted.documentNumber})`
+        : `Penawaran dijadikan draf Invoice (${converted.documentNumber})`,
+    });
+  }
+
   if (auth.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--surface-page)] text-[var(--text-secondary)]">
@@ -367,6 +382,7 @@ export function App() {
                 onClearEditingRecord={() => setEditingRecordId(null)}
                 onChange={setDoc}
                 onCustomerCreated={handleCustomerCreated}
+                onConvertToInvoice={() => handleConvertToInvoice(doc)}
                 onSaveToBucket={handleSaveToBucket}
                 isSaving={isSaving}
               />
@@ -383,6 +399,7 @@ export function App() {
             isLoading={isLoadingList}
             onRefresh={refreshData}
             onLoadToEditor={handleLoadToEditor}
+            onConvertToInvoice={handleConvertToInvoice}
             onCreateNew={handleCreateNew}
             onOpenSetup={() => setIsSetupOpen(true)}
             onCustomerChanged={refreshData}

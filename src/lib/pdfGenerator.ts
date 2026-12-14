@@ -218,6 +218,10 @@ function renderGridTable2Accent4(
   return pdf.lastAutoTable?.finalY ?? startY + 20;
 }
 
+function formatItemDescription(description: string): string {
+  return description.trim() ? description.replace(/\r\n?/g, '\n') : '-';
+}
+
 function drawPenawaran(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAssets): void {
   pdf.setTextColor(0, 0, 0);
   pdf.setFont('OpenSans', 'bold');
@@ -252,7 +256,7 @@ function drawPenawaran(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAs
   const grandTotal = computeGrandTotal(doc.items);
   const bodyRows: RowInput[] = doc.items.map((item, idx) => [
     String(idx + 1),
-    item.description || '-',
+    formatItemDescription(item.description),
     item.unitPrice != null ? formatRupiah(item.unitPrice) : '-',
     String(item.qty ?? 0),
     formatRupiah(computeItemSubtotal(item)),
@@ -363,7 +367,7 @@ function drawInvoice(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfAsse
   const totals = computeDocumentTotals(doc);
   const bodyRows: RowInput[] = doc.items.map((item, idx) => [
     String(idx + 1),
-    item.description || '-',
+    formatItemDescription(item.description),
     item.unitPrice != null ? formatRupiah(item.unitPrice) : '',
     String(item.qty ?? 0),
     formatRupiah(computeItemSubtotal(item)),
@@ -503,7 +507,7 @@ function drawSuratJalan(pdf: JsPdfWithAutoTable, doc: DocumentData, assets: PdfA
 
   const bodyRows: RowInput[] = doc.items.map((item, idx) => [
     String(idx + 1),
-    item.description || '-',
+    formatItemDescription(item.description),
     String(item.qty ?? 0),
     item.notes || '',
   ]);

@@ -1,5 +1,9 @@
 import type { DocumentData, DocumentType, LineItem } from '../types/document';
-import { DEFAULT_INVOICE_TAX_RATE, generateDocumentNumber } from '../utils/formatters';
+import {
+  DEFAULT_INVOICE_TAX_RATE,
+  generateDocumentNumber,
+  generateNextDocumentNumber,
+} from '../utils/formatters';
 
 const envMeta = (import.meta as { env?: Record<string, string | undefined> }).env;
 
@@ -62,6 +66,53 @@ export function createDefaultDocument(type: DocumentType): DocumentData {
     footerPayment: DEFAULT_FOOTER_PAYMENT,
     footerValidity: DEFAULT_FOOTER_VALIDITY,
     footerClosing: DEFAULT_FOOTER_CLOSING,
+  };
+}
+
+/** Converts a Penawaran document into a fresh, collision-free Invoice draft without mutating the source. */
+export function convertPenawaranToInvoice(
+  source: DocumentData,
+  existingNumbers: string[] = [],
+  isoDate: string = getTodayIsoDate(),
+): DocumentData {
+  const base = createDefaultDocument('invoice');
+  const date = isoDate || base.date;
+  const clonedItems: LineItem[] =
+    source.items.length > 0
+      ? source.items.map((item, idx) => ({
+          ...item,
+          id: `item-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        }))
+      : base.items;
+
+  return {
+    ...base,
+    type: 'invoice',
+    city: source.city || base.city,
+    date,
+    customerId: source.customerId ?? null,
+    customerName: source.customerName,
+    documentNumber: generateNextDocumentNumber('invoice', date, existingNumbers),
+    subject: source.subject,
+    introText: source.introText,
+    items: clonedItems,
+    includeTax: false,
+    taxRate:
+      typeof source.taxRate === 'number' && Number.isFinite(source.taxRate)
+        ? source.taxRate
+        : DEFAULT_INVOICE_TAX_RATE,
+    terbilangOverride: '',
+    includeStamp: false,
+    includeWatermark: source.includeWatermark ?? base.includeWatermark,
+    signerName: source.signerName || base.signerName,
+    signerPhone: source.signerPhone?.trim() ? source.signerPhone : base.signerPhone,
+    receiverName: source.receiverName ?? '',
+    penawaranNote1: source.penawaranNote1,
+    penawaranNote2: source.penawaranNote2,
+    footerTerms: source.footerTerms ?? base.footerTerms,
+    footerPayment: source.footerPayment ?? base.footerPayment,
+    footerValidity: source.footerValidity ?? base.footerValidity,
+    footerClosing: source.footerClosing ?? base.footerClosing,
   };
 }
 
